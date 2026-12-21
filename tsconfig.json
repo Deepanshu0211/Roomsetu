@@ -6,6 +6,7 @@
       "esnext"
     ],
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "target": "ES6",
     "skipLibCheck": true,
     "strict": true,
@@ -24,18 +25,27 @@
     ],
     "paths": {
       "@/*": [
-        "./*"
+        "./webapp/frontend/*"
+      ],
+      "@shared/*": [
+        "./shared/*"
+      ],
+      "@backend/*": [
+        "./webapp/backend/*"
       ]
     }
   },
   "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    "webapp/frontend/next-env.d.ts",
+    "webapp/frontend/**/*.ts",
+    "webapp/frontend/**/*.tsx",
+    "webapp/backend/**/*.ts",
+    "shared/**/*.ts",
+    "webapp/frontend/.next/types/**/*.ts",
+    "webapp/frontend/.next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "mobile-app"
   ]
 }
