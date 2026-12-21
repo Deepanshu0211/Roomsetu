@@ -1,4 +1,5 @@
 import { createRoom, listRooms, roomInputSchema } from '@backend/india/server'
+import type { Room } from '@shared/india/types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -8,6 +9,10 @@ export async function GET(request: Request) {
   const rawRent = params.get('maxRent')
   const maxRent = rawRent ? Number(rawRent) : undefined
   const offset = Number(params.get('offset') || 0)
+  const type = params.get('type') || undefined
+  if (type && !['room', 'flat', 'pg', 'hostel'].includes(type)) {
+    return Response.json({ error: 'Invalid property type.' }, { status: 400 })
+  }
   if (maxRent !== undefined && (!Number.isInteger(maxRent) || maxRent < 1)) {
     return Response.json({ error: 'Enter a valid maximum rent.' }, { status: 400 })
   }
@@ -17,7 +22,7 @@ export async function GET(request: Request) {
   const rooms = listRooms({
     state: params.get('state')?.slice(0, 100),
     city: params.get('city')?.slice(0, 80),
-    area: params.get('area')?.slice(0, 100), maxRent, offset,
+    area: params.get('area')?.slice(0, 100), type: type as Room['type'] | undefined, maxRent, offset,
   })
   return Response.json({ rooms })
 }

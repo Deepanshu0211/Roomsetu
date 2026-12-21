@@ -1,5 +1,5 @@
 import React, { type ReactNode, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -22,7 +22,7 @@ export function Screen({ children, back = false, title = 'Roomsetu', scroll = tr
     <StatusBar style="dark" />
     <View style={s.header}>
       {back && <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={s.back}><Text style={s.backText}>‹</Text></Pressable>}
-      <View style={s.logo}><Text style={s.logoText}>R</Text></View>
+      <Image source={require('../../assets/icon.png')} style={s.logo} />
       <View style={{ flex: 1 }}><Text style={s.brand}>RoomSetu</Text>
         <Text style={s.brandCaption}>{title === 'Roomsetu' ? 'FIND ROOMS IN MINUTES' : title.toUpperCase()}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => setMenuOpen(true)} style={s.menuButton}>
@@ -95,8 +95,7 @@ export function Range({ value, min, max, step, onChange }: {
 export const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg }, flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 10, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },
-  logo: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  logoText: { color: colors.ink, fontSize: 20, fontWeight: '900' },
+  logo: { width: 40, height: 40, borderRadius: 12 },
   brand: { color: colors.ink, fontSize: 22, fontWeight: '900', letterSpacing: -1 },
   brandCaption: { color: colors.accentText, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
   menuButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },

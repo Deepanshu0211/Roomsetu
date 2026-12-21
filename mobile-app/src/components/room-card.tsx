@@ -4,7 +4,7 @@ import type { Room } from '../../../shared/india/types'
 import { roomPhoto } from '../lib/india-api'
 import { Chip, Muted, s } from './ui'
 
-const fallback = require('../../assets/room-fallback.jpg')
+export const roomFallback = require('../../assets/room-fallback.jpg')
 
 // Shared by the home feed and browse screen, following the web listing card.
 export function RoomCard({ room, onPress }: { room: Room; onPress: () => void }) {
@@ -12,7 +12,7 @@ export function RoomCard({ room, onPress }: { room: Room; onPress: () => void })
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${room.title}`} onPress={onPress}
     style={({ pressed }) => [s.roomCard, pressed && { opacity: 0.85 }]}>
     <View>
-      <Image source={failed || !room.photoUrl ? fallback : { uri: roomPhoto(room.photoUrl) }} onError={() => setFailed(true)}
+      <Image source={failed || !room.photoUrl ? roomFallback : { uri: roomPhoto(room.photoUrl) }} onError={() => setFailed(true)}
         style={s.roomImage} resizeMode="cover" />
       <View style={s.cardBadges}>
         <View style={s.typeBadge}><Text style={s.badgeText}>{room.type.toUpperCase()}</Text></View>

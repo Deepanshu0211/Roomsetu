@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
-import { Button, Choice, colors, Field, Heading, Label, Muted, Screen, s } from '../../components/ui'
+import { View } from 'react-native'
+import { Button, Choice, Field, Heading, Label, Muted, Screen } from '../../components/ui'
+import { FlatmateDeck } from '../../components/flatmate-deck'
 import { roommateRequest, type RoommateResult } from '../../lib/india-api'
 import { indianStates } from '../../../../shared/india/locations'
 import { vibeQuestions } from '../../../../shared/india/quiz'
@@ -30,6 +31,9 @@ export default function Flatmates() {
     } catch (e) { setStatus(e instanceof Error ? e.message : 'Please try again.') }
     finally { setBusy(false) }
   }
+  if (results && !publish) return <Screen back title="Find a flatmate">
+    <FlatmateDeck entries={results} onEdit={() => setResults(null)} />
+  </Screen>
   return <Screen back title="Find a flatmate">
     <Heading>Find a flat together</Heading>
     <Button secondary={publish} label="Search profiles" onPress={() => { setPublish(false); setStatus('') }} />
@@ -51,6 +55,7 @@ export default function Flatmates() {
       <Choice key={v} label={v.replace('_', ' ')} selected={form.gender === v} onPress={() => set('gender', v)} />)}
     <Label>Flatmate preference</Label>{(['any','women','men','non_binary'] as const).map(v =>
       <Choice key={v} label={v.replace('_', ' ')} selected={form.preference === v} onPress={() => set('preference', v)} />)}
+    <Muted>Add lifestyle answers to rank flatmates by your vibe.</Muted>
     <Button secondary label={showVibe ? 'Hide vibe answers' : 'Add vibe answers'} onPress={() => setShowVibe(!showVibe)} />
     {showVibe && vibeQuestions.map(q => <View key={q.key} style={{ gap: 5 }}>
       <Label>{q.title}</Label>
@@ -62,16 +67,5 @@ export default function Flatmates() {
     </View>)}
     <Button disabled={busy} label={busy ? 'Please wait…' : publish ? 'Publish profile' : 'Find flatmates'} onPress={submit} />
     {!!status && <Muted>{status}</Muted>}
-    {!publish && results && <>
-      {!results.length && <Muted>No profiles match these preferences yet.</Muted>}
-      {results.map(({ profile: p, result: r }) => <View key={p.id} style={{ backgroundColor: colors.paper, borderRadius: 18, padding: 16, gap: 8 }}>
-        <Text style={s.label}>{r.score === null ? 'No shared vibe answers' : r.score + '% match'}{p.demo ? ' · Sample' : ''}</Text>
-        <Heading>{p.name}, {p.age}</Heading>
-        <Muted>{p.area}, {p.city} · ₹{p.minRent}–₹{p.maxRent}</Muted>
-        <Muted>{p.bio}</Muted>
-        {r.reasons.map(c => <Text key={c} style={s.label}>{c}</Text>)}
-        {r.headsUp && <Muted>Heads-up · {r.headsUp}</Muted>}
-      </View>)}
-    </>}
   </Screen>
 }

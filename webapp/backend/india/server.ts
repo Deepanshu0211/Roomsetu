@@ -88,6 +88,41 @@ function database() {
     samples.forEach((p, i) => insertRoommate(db, p, 'sample-person-' + i, true))
     db.prepare("INSERT OR IGNORE INTO app_meta (key) VALUES ('roommates-seeded')").run()
   }
+  // Extra fictional profiles make the swipe feed useful in the default Kanpur search.
+  if (!db.prepare("SELECT key FROM app_meta WHERE key = 'flatmate-deck-seeded'").get()) {
+    const samples = [
+      ['Meera', 'early', 'focused', 5], ['Rohan', 'night', 'nighttime_party', 3],
+      ['Ishita', 'normal', 'chill', 4], ['Arjun', 'early', 'balanced', 4],
+      ['Nisha', 'night', 'daytime_party', 3], ['Dev', 'normal', 'focused', 5],
+      ['Sara', 'night', 'chill', 4], ['Kabir', 'normal', 'balanced', 3],
+    ] as const
+    samples.forEach(([name, sleep, social, cleanliness], i) => {
+      const profile: RoommateInput = {
+        name, age: 21 + i % 5, bio: 'Looking for a friendly flatmate near campus in Kalyanpur.',
+        state: 'Uttar Pradesh', city: 'Kanpur', area: 'Kalyanpur',
+        minRent: 5000 + (i % 3) * 500, maxRent: 9500 + (i % 3) * 500,
+        date: new Date().toISOString().slice(0, 10), gender: i % 2 ? 'man' : 'woman', preference: 'any',
+        answers: { sleep: { value: sleep }, cleanliness: { value: cleanliness },
+          social_mood: { value: social }, food: { value: 'veg' }, noise: { value: 3 } },
+      }
+      insertRoommate(db, profile, 'sample-deck-' + i, true)
+    })
+    db.prepare("INSERT OR IGNORE INTO app_meta (key) VALUES ('flatmate-deck-seeded')").run()
+  }
+  if (!db.prepare("SELECT key FROM app_meta WHERE key = 'flat-listings-seeded'").get()) {
+    const flats = [
+      ['Uttar Pradesh', 'Kanpur', 'Kalyanpur', '/modern-flat-living-room.jpg', 8500],
+      ['Uttar Pradesh', 'Lucknow', 'Gomti Nagar', '/flat-bedroom.jpg', 11000],
+      ['Maharashtra', 'Pune', 'Kothrud', '/modern-furnished-apartment-living-room.jpg', 14000],
+    ] as const
+    flats.forEach(([state, city, area, photoUrl, rent], i) => insert(db, {
+      state, city, area, photoUrl, rent, deposit: rent * 2, type: 'flat', furnishing: 'furnished',
+      preference: 'any', availableFrom: new Date().toISOString().slice(0, 10),
+      title: `Shared flat in ${area}`,
+      description: 'Fictional sample flat with furnished bedrooms, a shared kitchen and living space.',
+    }, 'sample-' + (101 + i), true))
+    db.prepare("INSERT OR IGNORE INTO app_meta (key) VALUES ('flat-listings-seeded')").run()
+  }
   globalDb.roomsetuDb = db
   return db
 }
@@ -138,12 +173,13 @@ function asRoom(row: Record<string, unknown>): Room {
   return { ...row, gender: row.demo ? (sample % 2 ? 'woman' : 'man') : row.gender, answers, demo: Boolean(row.demo) } as Room
 }
 export function listRooms(filters: {
-  state?: string; city?: string; area?: string; maxRent?: number; limit?: number; offset?: number
+  state?: string; city?: string; area?: string; type?: Room['type']; maxRent?: number; limit?: number; offset?: number
 } = {}): Room[] {
   const where: string[] = [], values: (string | number)[] = []
   for (const key of ['state', 'city', 'area'] as const) {
     if (filters[key]) { where.push(`lower(${key}) = lower(?)`); values.push(filters[key]!) }
   }
+  if (filters.type) { where.push('type = ?'); values.push(filters.type) }
   if (filters.maxRent !== undefined) { where.push('rent <= ?'); values.push(filters.maxRent) }
   const sql = 'SELECT * FROM rooms' + (where.length ? ' WHERE ' + where.join(' AND ') : '') +
     ' ORDER BY demo ASC, createdAt DESC, id DESC LIMIT ? OFFSET ?'

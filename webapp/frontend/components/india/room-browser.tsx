@@ -14,6 +14,7 @@ export function RoomBrowser({ preview = false, initialCity = '' }: { preview?: b
   const [city, setCity] = useState(initialCity)
   const [area, setArea] = useState('')
   const [maxRent, setMaxRent] = useState('')
+  const [type, setType] = useState('')
   const [query, setQuery] = useState(() => initialCity ? new URLSearchParams({ city: initialCity }).toString() : '')
   const [rooms, setRooms] = useState<Room[]>([])
   const [loading, setLoading] = useState(true)
@@ -36,12 +37,19 @@ export function RoomBrowser({ preview = false, initialCity = '' }: { preview?: b
   function search(e: FormEvent) {
     e.preventDefault()
     const params = new URLSearchParams()
-    for (const [key, value] of Object.entries({ state, city: city.trim(), area: area.trim(), maxRent })) {
+    for (const [key, value] of Object.entries({ state, city: city.trim(), area: area.trim(), maxRent, type })) {
       if (value) params.set(key, value)
     }
     setQuery(params.toString())
   }
-  function clear() { setState(''); setCity(''); setArea(''); setMaxRent(''); setQuery('') }
+  function clear() { setState(''); setCity(''); setArea(''); setMaxRent(''); setType(''); setQuery('') }
+  function selectType(value: string) {
+    setType(value)
+    const params = new URLSearchParams(query)
+    if (value) params.set('type', value)
+    else params.delete('type')
+    setQuery(params.toString())
+  }
   async function more() {
     setMoreLoading(true); setError('')
     try {
@@ -63,6 +71,11 @@ export function RoomBrowser({ preview = false, initialCity = '' }: { preview?: b
           <p className="mt-2 text-lg text-muted-foreground">Explore rooms, flats and PGs across India.</p>
         </div>
         <Button asChild size="lg" className="rounded-2xl font-bold shadow-lg shadow-primary/25"><Link href="/rooms/new">List a room</Link></Button>
+      </div>
+      <div className="mb-5 flex flex-wrap gap-2" aria-label="Property types">
+        {[['', 'All'], ['room', 'Rooms'], ['flat', 'Flats'], ['pg', 'PGs'], ['hostel', 'Hostels']].map(([value, label]) =>
+          <button key={label} type="button" aria-pressed={type === value} onClick={() => selectType(value)}
+            className={`rounded-2xl border border-border px-4 py-3 font-bold ${type === value ? 'bg-primary text-primary-foreground' : 'bg-card'}`}>{label}</button>)}
       </div>
       <form onSubmit={search} className="mb-8 grid gap-4 rounded-3xl border-2 border-border bg-card p-5 shadow-sm sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
         <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">

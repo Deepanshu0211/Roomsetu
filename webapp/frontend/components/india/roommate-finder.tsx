@@ -5,6 +5,7 @@ import { indianStates, suggestedCities } from '@shared/india/locations'
 import type { Roommate, RoommateInput } from '@shared/india/types'
 import type { MatchScore } from '@shared/matching/score'
 import { VibeFields } from './vibe-fields'
+import { FlatmateDeck } from './flatmate-deck'
 
 type Result = { profile: Roommate; result: Extract<MatchScore, { eligible: true }> }
 const field = 'mt-2 block w-full rounded-xl border-2 border-border bg-background px-4 py-3 outline-none focus:border-primary'
@@ -44,7 +45,7 @@ export function RoommateFinder() {
       <button className={!publish ? button : 'rounded-xl border border-border px-5 py-3'} onClick={() => { setPublish(false); setStatus('') }}>Search profiles</button>
       <button className={publish ? button : 'rounded-xl border border-border px-5 py-3'} onClick={() => { setPublish(true); setStatus('') }}>Publish profile</button>
     </div>
-    <form onSubmit={submit} className="space-y-4 rounded-3xl border-2 border-border bg-card p-6 shadow-sm">
+    {(!results || publish) && <form onSubmit={submit} className="space-y-4 rounded-3xl border-2 border-border bg-card p-6 shadow-sm">
       {publish && <>
         <p className="text-sm text-muted-foreground">Your profile and vibe answers will be public. Use a first name or nickname and leave out contact details.</p>
         <label>Name or nickname<input className={field} required minLength={2} maxLength={50} value={form.name} onChange={e => set('name', e.target.value)} /></label>
@@ -66,24 +67,14 @@ export function RoommateFinder() {
       <label>Flatmate preference<select className={field} value={form.preference} onChange={e => set('preference', e.target.value as RoommateInput['preference'])}>
         <option value="any">Any</option><option value="women">Women</option><option value="men">Men</option><option value="non_binary">Non-binary</option>
       </select></label>
+      <p className="text-sm text-muted-foreground">Add lifestyle answers to rank flatmates by your vibe.</p>
       <details className="rounded-xl border border-border p-4">
         <summary className="cursor-pointer font-bold">Lifestyle answers and dealbreakers</summary>
         <div className="mt-4"><VibeFields answers={form.answers} onChange={v => set('answers', v)} /></div>
       </details>
       <button disabled={busy} className={button}>{busy ? 'Please wait…' : publish ? 'Publish profile' : 'Find flatmates'}</button>
-    </form>
+    </form>}
     {status && <p role="status">{status}</p>}
-    {results && !publish && <div className="space-y-3">
-      <h2 className="text-2xl font-bold">Compatible flatmates</h2>
-      {!results.length && <p>No profiles match these preferences yet.</p>}
-      {results.map(({ profile: p, result: r }) => <article key={p.id} className="space-y-2 rounded-2xl border border-border bg-card p-5">
-        <p className="text-sm font-bold text-primary">{r.score === null ? 'No shared vibe answers' : r.score + '% match'} {p.demo && '· Sample'}</p>
-        <h3 className="text-xl font-bold">{p.name}, {p.age}</h3>
-        <p>{p.area}, {p.city} · ₹{p.minRent.toLocaleString('en-IN')}–₹{p.maxRent.toLocaleString('en-IN')}</p>
-        <p className="text-muted-foreground">{p.bio}</p>
-        <div className="flex flex-wrap gap-2">{r.reasons.map(c => <span key={c} className="rounded-full bg-secondary px-3 py-1 text-sm">{c}</span>)}</div>
-        {r.headsUp && <p className="text-sm">Heads-up · {r.headsUp}</p>}
-      </article>)}
-    </div>}
+    {results && !publish && <FlatmateDeck entries={results} onEdit={() => setResults(null)} />}
   </section>
 }

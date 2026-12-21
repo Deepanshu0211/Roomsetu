@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { ChevronDown, Heart, Home, MapPin, Menu, PlusCircle, Search, Users, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -27,7 +28,7 @@ export function IndiaNavigation() {
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div className="flex h-16 items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary text-lg font-black text-primary-foreground shadow-lg shadow-primary/25">R</span>
+          <Image src="/roomsetu-icon.png" alt="Roomsetu home" width={40} height={40} className="rounded-xl shadow-md" />
           <span className="hidden sm:block">
             <span className="text-xl font-black tracking-tight text-foreground">RoomSetu</span>
             <span className="-mt-1 block text-[10px] font-medium uppercase tracking-wider text-primary">Find rooms in minutes</span>
