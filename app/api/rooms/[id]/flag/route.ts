@@ -1,0 +1,16 @@
+import { z } from 'zod'
+import { flagRoom } from '@/lib/india/server'
+
+export const runtime = 'nodejs'
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  let body: unknown
+  try { body = await request.json() } catch {
+    return Response.json({ error: 'Expected a reason.' }, { status: 400 })
+  }
+  const parsed = z.object({ reason: z.string().trim().min(3).max(500) }).safeParse(body)
+  if (!parsed.success) return Response.json({ error: 'Enter a reason.' }, { status: 400 })
+  if (!flagRoom((await context.params).id, parsed.data.reason)) {
+    return Response.json({ error: 'Listing not found.' }, { status: 404 })
+  }
+  return Response.json({ ok: true }, { status: 201 })
+}

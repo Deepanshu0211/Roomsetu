@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
+import { createContext, useContext, useState, type ReactNode } from "react"
 import { cities } from "./data"
 
 interface LocationState {
@@ -18,6 +18,7 @@ interface LocationState {
 const LocationContext = createContext<LocationState | undefined>(undefined)
 
 const cityCoordinates: Record<string, { lat: number; lng: number }> = {
+  Kanpur: { lat: 26.4499, lng: 80.3319 },
   Prayagraj: { lat: 25.4358, lng: 81.8463 },
   Delhi: { lat: 28.6139, lng: 77.209 },
   Mumbai: { lat: 19.076, lng: 72.8777 },
@@ -62,7 +63,7 @@ function findNearestCity(lat: number, lng: number): string {
 }
 
 export function LocationProvider({ children }: { children: ReactNode }) {
-  const [city, setCity] = useState<string>("Delhi")
+  const [city, setCity] = useState<string>("Kanpur")
   const [area, setArea] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -105,11 +106,6 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const handleSetArea = (newArea: string) => {
     setArea(newArea)
   }
-
-  // Auto-detect on mount
-  useEffect(() => {
-    detectLocation()
-  }, [])
 
   return (
     <LocationContext.Provider

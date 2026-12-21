@@ -6,14 +6,13 @@ import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { ArrowRight, Search, MapPin, Zap, Shield, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useLocation } from "@/lib/location-context"
 
 gsap.registerPlugin(ScrollTrigger)
 
 const stats = [
-  { value: "500+", label: "Verified Rooms" },
-  { value: "10min", label: "Avg. Response" },
-  { value: "0", label: "Brokerage" },
+  { value: "36", label: "States & UTs" },
+  { value: "₹", label: "Monthly Rents" },
+  { value: "India", label: "Nationwide Search" },
 ]
 
 export function HeroSection() {
@@ -24,7 +23,6 @@ export function HeroSection() {
   const statsRef = useRef<HTMLDivElement>(null)
   const badgeRef = useRef<HTMLDivElement>(null)
   const floatingRef = useRef<HTMLDivElement>(null)
-  const { city, area } = useLocation()
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -107,17 +105,6 @@ export function HeroSection() {
     return () => ctx.revert()
   }, [])
 
-  const scrollToBrowse = () => {
-    const browseSection = document.getElementById("featured-listings")
-    if (browseSection) {
-      gsap.to(window, {
-        duration: 1,
-        scrollTo: { y: browseSection, offsetY: 80 },
-        ease: "power3.inOut",
-      })
-    }
-  }
-
   return (
     <section
       ref={heroRef}
@@ -178,7 +165,7 @@ export function HeroSection() {
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
           </span>
-          <span className="text-sm font-bold text-primary">Live in {city}</span>
+          <span className="text-sm font-bold text-primary">Across India</span>
         </div>
 
         <h1
@@ -208,29 +195,20 @@ export function HeroSection() {
         </h1>
 
         <p ref={subtextRef} className="mt-8 text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-          {city && (
-            <>
-              Showing verified rooms in <span className="font-bold text-foreground">{city}</span>
-              {area && (
-                <>
-                  {" "}
-                  near <span className="font-bold text-primary">{area}</span>
-                </>
-              )}
-              . Zero brokerage. Direct owner contact.
-            </>
-          )}
+          Discover rooms, flats and PGs in cities across India.
         </p>
 
         <div ref={ctaRef} className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
           <Button
             size="lg"
             className="text-base px-8 py-7 rounded-2xl font-bold shadow-xl shadow-primary/25 hover:shadow-2xl hover:shadow-primary/30 transition-all duration-300 group"
-            onClick={scrollToBrowse}
+            asChild
           >
+            <Link href="/rooms">
             <Search className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
             Browse Rooms
             <ArrowRight className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" />
+            </Link>
           </Button>
           <Button
             variant="outline"
@@ -238,7 +216,7 @@ export function HeroSection() {
             className="text-base px-8 py-7 rounded-2xl font-bold bg-card/50 backdrop-blur-sm border-2 hover:bg-card hover:border-primary/50 transition-all duration-300"
             asChild
           >
-            <Link href="/add-listing">List Your Property</Link>
+            <Link href="/rooms/new">List Your Property</Link>
           </Button>
         </div>
 
@@ -254,11 +232,11 @@ export function HeroSection() {
         </div>
 
         {/* Location indicator */}
-        {city && (
+        {(
           <div className="mt-12 inline-flex items-center gap-2 px-5 py-3 rounded-full bg-card border border-border shadow-lg">
             <MapPin className="w-5 h-5 text-primary animate-bounce" />
             <span className="text-sm font-medium text-foreground">
-              Detecting rooms in <span className="font-bold text-primary">{city}</span>
+              Explore rooms <span className="font-bold text-primary">across India</span>
             </span>
           </div>
         )}

@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useRef } from "react"
 import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
-import { MapPin, Phone, Mail, ArrowUpRight } from "lucide-react"
+import { MapPin, ArrowUpRight } from "lucide-react"
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -50,25 +50,8 @@ export function Footer() {
               </div>
             </div>
             <p className="text-muted dark:text-muted-foreground text-sm max-w-md leading-relaxed">
-              India&apos;s fastest way to find student accommodation. Zero brokerage, verified listings, direct owner
-              contact. Made with love for students in Prayagraj.
+              Explore rooms, PGs and flatmate profiles across India. Find a place that fits your budget and lifestyle.
             </p>
-            <div className="flex items-center gap-4 mt-6">
-              <a
-                href="tel:+919876543210"
-                className="flex items-center gap-2 text-sm text-muted dark:text-muted-foreground hover:text-primary transition-colors"
-              >
-                <Phone className="w-4 h-4" />
-                +91 98765 43210
-              </a>
-              <a
-                href="mailto:hello@roomsetu.com"
-                className="flex items-center gap-2 text-sm text-muted dark:text-muted-foreground hover:text-primary transition-colors"
-              >
-                <Mail className="w-4 h-4" />
-                hello@roomsetu.com
-              </a>
-            </div>
           </div>
 
           {/* Quick Links */}
@@ -76,9 +59,10 @@ export function Footer() {
             <h4 className="font-bold text-background dark:text-foreground mb-4">Quick Links</h4>
             <ul className="space-y-3">
               {[
-                { label: "Browse Listings", href: "/browse" },
-                { label: "List Your Property", href: "/add-listing" },
-                { label: "Admin", href: "/admin" },
+                { label: "Browse Listings", href: "/rooms" },
+                { label: "List Your Property", href: "/rooms/new" },
+                { label: "Find Matches", href: "/match" },
+                { label: "Find Flatmates", href: "/roommates" },
               ].map((link) => (
                 <li key={link.href}>
                   <Link
@@ -95,12 +79,12 @@ export function Footer() {
 
           {/* Popular Areas */}
           <div>
-            <h4 className="font-bold text-background dark:text-foreground mb-4">Popular Areas</h4>
+            <h4 className="font-bold text-background dark:text-foreground mb-4">Explore Cities</h4>
             <ul className="space-y-3">
-              {["Civil Lines", "Naini", "Jhunsi", "Tagore Town", "Katra"].map((area) => (
+              {["Kanpur", "Lucknow", "Delhi", "Mumbai", "Bengaluru"].map((area) => (
                 <li key={area}>
                   <Link
-                    href={`/browse?area=${encodeURIComponent(area)}`}
+                    href={`/rooms?city=${encodeURIComponent(area)}`}
                     className="text-muted dark:text-muted-foreground hover:text-primary text-sm transition-colors flex items-center gap-2"
                   >
                     <MapPin className="w-3 h-3" />
@@ -116,14 +100,6 @@ export function Footer() {
           <p className="text-sm text-muted dark:text-muted-foreground">
             © {new Date().getFullYear()} RoomSetu. Made for students, by students.
           </p>
-          <div className="flex items-center gap-4 text-sm text-muted dark:text-muted-foreground">
-            <Link href="#" className="hover:text-primary transition-colors">
-              Privacy
-            </Link>
-            <Link href="#" className="hover:text-primary transition-colors">
-              Terms
-            </Link>
-          </div>
         </div>
       </div>
     </footer>

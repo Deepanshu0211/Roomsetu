@@ -10,38 +10,38 @@ gsap.registerPlugin(ScrollTrigger)
 const features = [
   {
     icon: Zap,
-    title: "Instant Connect",
-    description: "Get owner contact in seconds. No waiting, no forms.",
+    title: "Quick Discovery",
+    description: "Browse rooms and PGs across India in one place.",
     color: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
   },
   {
     icon: Shield,
-    title: "100% Verified",
-    description: "Every listing is personally verified by our team.",
+    title: "Listing Reports",
+    description: "Flag a listing when something looks wrong.",
     color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
   },
   {
     icon: Banknote,
-    title: "Zero Brokerage",
-    description: "Save thousands. No middlemen, no hidden charges.",
+    title: "Budget Matching",
+    description: "Compare monthly rents with your preferred budget.",
     color: "bg-primary/10 text-primary",
   },
   {
     icon: MapPin,
-    title: "Location Based",
-    description: "Auto-detect your location and find nearby rooms.",
+    title: "India-wide Search",
+    description: "Choose a state, city and neighbourhood to explore.",
     color: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
   },
   {
     icon: Phone,
-    title: "Direct Contact",
-    description: "Call or WhatsApp owners directly. No intermediaries.",
+    title: "Flatmate Discovery",
+    description: "Find people who want to search for a flat together.",
     color: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
   },
   {
     icon: Clock,
-    title: "24/7 Available",
-    description: "Browse listings anytime. Owners respond fast.",
+    title: "Vibe Matching",
+    description: "Compare lifestyle preferences and see why a room fits.",
     color: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
   },
 ]
@@ -106,7 +106,7 @@ export function FeaturesSection() {
             find your room
           </h2>
           <p className="text-muted-foreground mt-4 text-lg max-w-2xl mx-auto">
-            We&apos;ve built every feature students asked for. Zero compromise on quality.
+            Explore rooms and flatmate options that fit your budget and lifestyle.
           </p>
         </div>
 

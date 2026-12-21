@@ -1,19 +1,16 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
-import { Inter, JetBrains_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
-import { Navbar } from "@/components/navbar"
+import { IndiaNavigation } from "@/components/india/navigation"
+import { IndiaFooter } from "@/components/india/footer"
 import { ThemeProvider } from "@/components/theme-provider"
 import { LocationProvider } from "@/lib/location-context"
 import "./globals.css"
 
-const _inter = Inter({ subsets: ["latin"] })
-const _jetbrainsMono = JetBrains_Mono({ subsets: ["latin"] })
-
 export const metadata: Metadata = {
-  title: "RoomSetu - Student Rooms & PGs in Minutes",
+  title: "Roomsetu — Rooms across India",
   description:
-    "Find verified student rooms, PGs, flats in Prayagraj. Zero brokerage. Direct owner contact. Auto-detect your location.",
+    "Explore rooms, flats and PGs across India with Roomsetu.",
   generator: "v0.app",
   keywords: [
     "student rooms",
@@ -64,8 +61,9 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <LocationProvider>
-            <Navbar />
+            <IndiaNavigation />
             <main>{children}</main>
+            <IndiaFooter />
             <Analytics />
           </LocationProvider>
         </ThemeProvider>

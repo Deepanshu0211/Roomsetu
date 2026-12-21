@@ -1,0 +1,34 @@
+import { createRoom, listRooms, roomInputSchema } from '@/lib/india/server'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams
+  const rawRent = params.get('maxRent')
+  const maxRent = rawRent ? Number(rawRent) : undefined
+  const offset = Number(params.get('offset') || 0)
+  if (maxRent !== undefined && (!Number.isInteger(maxRent) || maxRent < 1)) {
+    return Response.json({ error: 'Enter a valid maximum rent.' }, { status: 400 })
+  }
+  if (!Number.isSafeInteger(offset) || offset < 0) {
+    return Response.json({ error: 'Invalid page offset.' }, { status: 400 })
+  }
+  const rooms = listRooms({
+    state: params.get('state')?.slice(0, 100),
+    city: params.get('city')?.slice(0, 80),
+    area: params.get('area')?.slice(0, 100), maxRent, offset,
+  })
+  return Response.json({ rooms })
+}
+export async function POST(request: Request) {
+  let body: unknown
+  try { body = await request.json() } catch {
+    return Response.json({ error: 'Expected a JSON listing.' }, { status: 400 })
+  }
+  const parsed = roomInputSchema.safeParse(body)
+  if (!parsed.success) {
+    return Response.json({ error: 'Check the listing fields and try again.', fields: parsed.error.flatten().fieldErrors }, { status: 400 })
+  }
+  return Response.json({ room: createRoom(parsed.data) }, { status: 201 })
+}

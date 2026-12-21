@@ -61,6 +61,7 @@ export interface Listing {
 }
 
 export const cities: Record<string, string[]> = {
+  Kanpur: ["Kalyanpur", "Kakadeo", "Swaroop Nagar", "Civil Lines", "Kidwai Nagar", "Indira Nagar"],
   Prayagraj: [
     "Civil Lines",
     "Naini",

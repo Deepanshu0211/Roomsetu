@@ -14,6 +14,7 @@ export default function Welcome() {
     <Heading>Find a room. Find your people.</Heading>
     <Muted>Discover rooms and roommates in Kanpur who fit your budget and everyday vibe.</Muted>
     <Button disabled={!ready} label={state.complete ? 'Continue to discovery' : 'Get started'} onPress={() => router.push(state.complete ? '/discover' : '/sign-in')} />
+    <Button secondary label="Browse live listings across India" onPress={() => router.push('/india')} />
     <Muted>Made for students and young professionals.</Muted>
   </Screen>
 }
