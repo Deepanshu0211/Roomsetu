@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Image, Text, View } from 'react-native'
 import { router } from 'expo-router'
-import { Button, Choice, colors, Field, Heading, Label, Muted, Screen, s } from '../../components/ui'
+import { Button, Chip, Choice, Field, Heading, Label, Muted, Screen, s } from '../../components/ui'
 import { fetchMatches, roomPhoto, type MatchRequest, type MatchResult } from '../../lib/india-api'
 import { indianStates } from '../../../../../lib/india/locations'
 import { vibeQuestions } from '../../../../../lib/india/quiz'
@@ -99,12 +99,22 @@ export default function IndiaMatch() {
           }
           touch.current = null
         }}>
-        <Image source={{ uri: roomPhoto(current.room.photoUrl) }} style={{ width: '100%', height: 210, borderRadius: 20 }} />
-        <Text style={s.label}>{current.result.score === null ? 'No shared vibe answers' : current.result.score + '% match'}</Text>
-        <Heading>{current.room.title}</Heading>
-        <Muted>{current.room.area}, {current.room.city} · ₹{current.room.rent.toLocaleString('en-IN')}/month</Muted>
-        {current.result.reasons.map(r => <Text key={r} style={{ color: colors.ink, backgroundColor: colors.sage, padding: 8, borderRadius: 12 }}>{r}</Text>)}
-        {current.result.headsUp && <Muted>Heads-up · {current.result.headsUp}</Muted>}
+        <View style={s.roomCard}>
+          <View>
+            <Image source={{ uri: roomPhoto(current.room.photoUrl) }} style={s.roomImage} resizeMode="cover" />
+            <View style={s.cardBadges}><View style={s.typeBadge}>
+              <Text style={s.badgeText}>{current.result.score === null ? 'No shared vibe answers' : current.result.score + '% match'}</Text>
+            </View></View>
+            <View style={s.priceBadge}><Text style={s.priceText}>₹{current.room.rent.toLocaleString('en-IN')}</Text>
+              <Text style={s.muted}> /mo</Text></View>
+          </View>
+          <View style={{ padding: 16, gap: 10 }}>
+            <Text style={s.cardTitle}>{current.room.title}</Text>
+            <Muted>⌖  {current.room.area}, {current.room.city}</Muted>
+            <View style={s.wrapRow}>{current.result.reasons.map(r => <Chip key={r}>{r}</Chip>)}</View>
+            {current.result.headsUp && <Muted>Heads-up · {current.result.headsUp}</Muted>}
+          </View>
+        </View>
         <Button secondary label="View listing" onPress={() => router.push({ pathname: '/india/[id]', params: { id: current.room.id } })} />
         {!showSaved && <>
           <Button label="Save room" onPress={() => decide(true)} />

@@ -5,10 +5,11 @@ import { useStore } from '../lib/store'
 
 export function Navigation() {
   const path = usePathname()
-  return <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.paper }}>
+  return <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, padding: 6, gap: 4 }}>
     {([['/discover', 'Discover'], ['/matches', 'Matches'], ['/settings', 'Profile']] as const).map(([url, label]) =>
-      <Pressable key={url} onPress={() => router.replace(url)} style={{ flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontWeight: '700', color: path === url ? colors.accent : colors.muted }}>{label}</Text>
+      <Pressable key={url} accessibilityRole="button" accessibilityState={{ selected: path === url }} onPress={() => router.replace(url)}
+        style={{ flex: 1, minHeight: 48, borderRadius: 24, backgroundColor: path === url ? colors.accent : colors.paper, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontWeight: '700', color: path === url ? colors.ink : colors.muted }}>{label}</Text>
       </Pressable>)}
   </View>
 }
