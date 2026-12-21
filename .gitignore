@@ -1,7 +1,13 @@
 # Node / Next.js
 .roomsetu-data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 node_modules/
 .next/
+.expo/
+web-build/
+coverage/
 out/
 dist/
 build/
@@ -13,11 +19,8 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Env & secrets
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env*
+!.env.example
 
 # OS junk
 .DS_Store
@@ -48,8 +51,7 @@ __pycache__/
 *.pyd
 .venv/
 
-# Lock garbage if needed
-*.lock
+# Keep dependency lockfiles in version control.
 
 # Yarn v2+
 .yarn/
