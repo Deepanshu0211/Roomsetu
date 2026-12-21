@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "next build",
-    "dev": "next dev",
+    "build": "next build webapp/frontend",
+    "dev": "next dev webapp/frontend",
     "lint": "eslint .",
-    "start": "next start"
+    "start": "next start webapp/frontend"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

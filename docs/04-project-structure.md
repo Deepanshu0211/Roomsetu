@@ -37,7 +37,7 @@ Roomsetu_Reimagined/
 
 ## Organization decisions
 
-- Keep the existing web prototype intact while building the Expo app under `apps/mobile`.
+- Keep the web prototype under `webapp/frontend` and the separate Expo app under `mobile-app`.
 - Share the matching module with the mobile app. If package resolution requires it, move it into a workspace package and update the existing imports and tests together.
 - Keep Kanpur area options in a city configuration so additional cities can be added later.
 - Keep screen components focused on presentation and place data operations in feature modules.

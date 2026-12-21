@@ -14,7 +14,7 @@ Roomsetu is an India-wide room and flatmate discovery MVP for students and young
 ## Technology
 
 - Next.js, React, TypeScript and Tailwind CSS for the web app
-- Next.js route handlers and SQLite for the shared preview API
+- Next.js route adapters and a separate backend folder with SQLite for the shared preview API
 - React Native and Expo Router for the mobile app
 - A shared, unit-tested TypeScript matching module
 
@@ -43,14 +43,14 @@ The server creates `.roomsetu-data/rooms.sqlite` on first use and adds fictional
 Keep the web server running. In a second terminal, from the repository root
 
 ```powershell
-Set-Location apps/mobile
+Set-Location mobile-app
 npm ci
 npm start
 ```
 
-Open the Expo project in a compatible Expo Go installation or emulator. Choose **Browse live listings across India** on the welcome screen.
+Open the Expo project in a compatible Expo Go installation or emulator. Choose **Browse Rooms** on the welcome screen.
 
-For a physical device, create `apps/mobile/.env` with your computer's reachable address
+For a physical device, create `mobile-app/.env` with your computer's reachable address
 
 ```text
 EXPO_PUBLIC_ROOMSETU_API_URL=http://192.168.1.10:3000
@@ -61,11 +61,14 @@ Replace the example address with your own. Android emulators default to `http://
 ## Project layout
 
 ```text
-app/                 Next.js pages and API routes
-components/          Web UI components
-apps/mobile/         Expo mobile app
-lib/india/           Locations, data models and SQLite storage
-lib/matching/        Scoring rules and unit tests
+webapp/
+  frontend/          Next.js pages, components and public assets
+    app/api/         Thin HTTP route adapters
+  backend/           API handlers, validation and SQLite storage
+mobile-app/          Expo mobile app and assets
+shared/
+  india/             Locations, quiz and data models
+  matching/          Scoring rules and unit tests
 supabase/schema.sql  Earlier PostgreSQL schema
 docs/                Product and setup notes
 ```
@@ -76,11 +79,11 @@ From the repository root
 
 ```powershell
 npx tsc --noEmit
-node --test lib/matching/score.test.mjs
+node --test shared/matching/score.test.mjs
 npm run build
 ```
 
-For mobile checks, run `npx tsc --noEmit` and `npm run lint` inside `apps/mobile`.
+For mobile checks, run `npx tsc --noEmit` and `npm run lint` inside `mobile-app`.
 
 ## Preview limitations
 

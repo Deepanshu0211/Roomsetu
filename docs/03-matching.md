@@ -1,6 +1,6 @@
 # Matching algorithm
 
-The standalone module is in `lib/matching`. `config.ts` contains weights and the date window, `types.ts` describes inputs, and `score.ts` filters and ranks pairs.
+The standalone module is in `shared/matching`. `config.ts` contains weights and the date window, `types.ts` describes inputs, and `score.ts` filters and ranks pairs.
 
 ## How it works
 
@@ -24,4 +24,4 @@ If the host selects cleanliness 2 instead, the score is 83 and the heads-up is â
 
 ## Run tests
 
-With Node.js 24, run `node --test lib/matching/score.test.mjs` from the project root.
+With Node.js 24, run `node --test shared/matching/score.test.mjs` from the project root.

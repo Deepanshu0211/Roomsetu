@@ -17,13 +17,13 @@ The database is created on first use in `.roomsetu-data/rooms.sqlite`. Set `ROOM
 
 ## Connect the mobile preview
 
-Run the web server first. In `apps/mobile`, create a local `.env` with the reachable address of the web server, for example
+Run the web server first. In `mobile-app`, create a local `.env` with the reachable address of the web server, for example
 
 ```text
 EXPO_PUBLIC_ROOMSETU_API_URL=http://192.168.1.10:3000
 ```
 
-Replace the example address with your computer's address. Android emulators default to `http://10.0.2.2:3000`; other local simulators default to `http://localhost:3000`. Then run `npm ci` and `npm start` in `apps/mobile`. Open **Browse live listings across India** on the welcome screen.
+Replace the example address with your computer's address. Android emulators default to `http://10.0.2.2:3000`; other local simulators default to `http://localhost:3000`. Then run `npm ci` and `npm start` in `mobile-app`. Open **Browse Rooms** on the welcome screen.
 
 ## API
 
