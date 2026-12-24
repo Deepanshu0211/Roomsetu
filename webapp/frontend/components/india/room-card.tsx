@@ -3,13 +3,15 @@ import { ChevronRight, MapPin, IndianRupee, Sofa, CalendarDays } from 'lucide-re
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import type { Room } from '@shared/india/types'
+import { getSafeImageUrl } from '@shared/security/url'
 
 export function RoomCard({ room }: { room: Room }) {
+  const imageSrc = getSafeImageUrl(room.photoUrl, '/flat-bedroom.jpg')
   return <Link href={`/rooms/${room.id}`} className="group block">
     <Card className="gap-0 overflow-hidden rounded-2xl border-2 border-transparent bg-card py-0 shadow-sm transition-all duration-300 group-hover:-translate-y-2 group-hover:border-primary/30 group-hover:shadow-xl">
       <div className="relative aspect-[16/10] overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={room.photoUrl || '/flat-bedroom.jpg'} alt={room.title}
+        <img src={imageSrc} alt={room.title}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
         <div className="absolute left-3 top-3 flex flex-wrap gap-2">

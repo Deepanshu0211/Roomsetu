@@ -17,11 +17,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default function LoginPage() {
   const router = useRouter()
-  const { login, sendOtp, isAuthenticated } = useAuthStore()
+  const { login, sendOtp, isAuthenticated, demoOtp } = useAuthStore()
 
   const [step, setStep] = useState<"phone" | "otp">("phone")
   const [phone, setPhone] = useState("")
   const [otp, setOtp] = useState("")
+  const [rememberMe, setRememberMe] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [selectedTab, setSelectedTab] = useState<"landlord" | "student">("student")
@@ -109,7 +110,7 @@ export default function LoginPage() {
     setIsLoading(true)
     setError("")
 
-    const result = await login(`+91${phone}`, otp)
+    const result = await login(`+91${phone}`, otp, rememberMe)
     if (result.success) {
       gsap.to(cardRef.current, {
         scale: 0.9,
@@ -200,7 +201,7 @@ export default function LoginPage() {
                   <KeyRound className="w-4 h-4 text-primary" />
                   Demo Accounts
                 </CardTitle>
-                <CardDescription className="text-xs">Click to auto-fill. OTP: 123456</CardDescription>
+                <CardDescription className="text-xs">Click to auto-fill. A 6-digit OTP will be generated.</CardDescription>
               </CardHeader>
               <CardContent className="pt-2">
                 <Tabs value={selectedTab} onValueChange={(v) => setSelectedTab(v as "landlord" | "student")}>
@@ -324,9 +325,19 @@ export default function LoginPage() {
                     <span className="font-semibold text-primary">Demo Student:</span> 9111111111
                   </p>
                   <p className="text-xs text-center text-muted-foreground">
-                    <span className="font-semibold text-primary">Demo Landlord:</span> 9876543210 | OTP: 123456
+                    <span className="font-semibold text-primary">Demo Landlord:</span> 9876543210 (dynamic OTP)
                   </p>
                 </div>
+
+                <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="rounded border-input accent-primary"
+                  />
+                  Remember me for 30 days
+                </label>
 
                 <p className="text-center text-sm text-muted-foreground">
                   Don&apos;t have an account?{" "}
@@ -349,9 +360,11 @@ export default function LoginPage() {
                     </InputOTP>
                   </div>
                   {error && <p className="text-sm text-destructive font-medium text-center">{error}</p>}
-                  <p className="text-xs text-center text-muted-foreground">
-                    Demo OTP: <span className="font-bold text-primary">123456</span>
-                  </p>
+                  {demoOtp && (
+                    <p className="text-xs text-center text-muted-foreground">
+                      Demo OTP (expires in 5 min): <span className="font-bold text-primary">{demoOtp}</span>
+                    </p>
+                  )}
                 </div>
 
                 <Button type="submit" className="w-full h-12 rounded-xl font-bold text-base" disabled={isLoading}>

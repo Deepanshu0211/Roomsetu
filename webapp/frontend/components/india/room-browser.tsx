@@ -26,11 +26,16 @@ export function RoomBrowser({ preview = false, initialCity = '' }: { preview?: b
     setLoading(true); setError('')
     fetch('/api/rooms?' + query, { signal: controller.signal })
       .then(async res => {
+        if (res.status === 401) throw new Error('AUTH_REQUIRED')
         if (!res.ok) throw new Error('Could not load rooms.')
         const data: { rooms: Room[] } = await res.json()
         setRooms(preview ? data.rooms.slice(0, 3) : data.rooms)
         setHasMore(!preview && data.rooms.length === 100)
-      }).catch(e => { if (e.name !== 'AbortError') setError('Could not load rooms. Please try again.') })
+      }).catch(e => {
+        if (e.name !== 'AbortError') {
+          setError(e.message === 'AUTH_REQUIRED' ? 'Please sign in to browse live rooms.' : 'Could not load rooms. Please try again.')
+        }
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [query, preview])

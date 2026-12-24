@@ -28,6 +28,7 @@ export function RoommateFinder() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
       })
       const data = await res.json()
+      if (res.status === 401) throw new Error('Please sign in to continue.')
       if (!res.ok) throw new Error('Check your details and budget range.')
       if (publish) { setStatus('Your public profile was published.'); setPublish(false); setResults(null) }
       else setResults(data.results)

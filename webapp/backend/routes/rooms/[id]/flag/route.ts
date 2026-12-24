@@ -1,8 +1,12 @@
 import { z } from 'zod'
 import { flagRoom } from '@backend/india/server'
+import { requireAuth } from '@backend/india/auth'
 
 export const runtime = 'nodejs'
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = requireAuth(request)
+  if (!auth.ok) return auth.response
+
   let body: unknown
   try { body = await request.json() } catch {
     return Response.json({ error: 'Expected a reason.' }, { status: 400 })

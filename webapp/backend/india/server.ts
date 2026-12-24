@@ -7,6 +7,7 @@ import { indianStates } from '@shared/india/locations'
 import type { Room, RoomInput, Roommate, RoommateInput } from '@shared/india/types'
 import type { Answers } from '@shared/matching/types'
 import { vibeQuestions } from '@shared/india/quiz'
+import { isValidImageUrl } from '@shared/security/url'
 
 export const answersSchema = z.record(z.object({
   value: z.union([z.string().max(50), z.number().min(1).max(5), z.boolean()]),
@@ -29,7 +30,9 @@ export const roomInputSchema = z.object({
     const d = new Date(v + 'T00:00:00Z')
     return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v
   }),
-  photoUrl: z.string().trim().max(1000).refine(v => !v || /^https?:\/\/[^\s]+$/i.test(v) || /^\/[a-zA-Z0-9._-]+$/.test(v)),
+  photoUrl: z.string().trim().max(1000).refine(v => !v || isValidImageUrl(v, { allowRelative: true, allowHttp: true }), {
+    message: 'Enter a valid http(s) image URL or relative path.',
+  }),
   gender: z.enum(['woman', 'man', 'non_binary', 'other']).optional(),
   answers: answersSchema.optional(),
 })

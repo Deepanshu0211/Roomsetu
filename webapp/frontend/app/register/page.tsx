@@ -28,7 +28,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default function RegisterPage() {
   const router = useRouter()
-  const { register, sendOtp, verifyOtp, isAuthenticated } = useAuthStore()
+  const { register, sendOtp, verifyOtpDetailed, isAuthenticated, demoOtp } = useAuthStore()
 
   const [step, setStep] = useState<"details" | "otp">("details")
   const [userType, setUserType] = useState<"student" | "landlord">("student")
@@ -120,9 +120,12 @@ export default function RegisterPage() {
     setIsLoading(true)
     setError("")
 
-    const isValid = await verifyOtp(`+91${formData.phone}`, otp)
-    if (!isValid) {
-      setError("Invalid OTP. Use 123456 for demo.")
+    const verified = await verifyOtpDetailed(`+91${formData.phone}`, otp, {
+      userType,
+      name: formData.name,
+    })
+    if (!verified.success) {
+      setError(verified.error || "Invalid or expired OTP.")
       gsap.fromTo(cardRef.current, { x: -10 }, { x: 10, duration: 0.1, repeat: 3, yoyo: true })
       setIsLoading(false)
       return
@@ -425,9 +428,11 @@ export default function RegisterPage() {
                     {error && (
                       <p className="text-xs text-destructive font-medium text-center">{error}</p>
                     )}
-                    <p className="text-[11px] text-center text-muted-foreground">
-                      Demo OTP: <span className="font-bold text-primary">123456</span>
-                    </p>
+                    {demoOtp && (
+                      <p className="text-[11px] text-center text-muted-foreground">
+                        Demo OTP (expires in 5 min): <span className="font-bold text-primary">{demoOtp}</span>
+                      </p>
+                    )}
                   </div>
 
                   <Button

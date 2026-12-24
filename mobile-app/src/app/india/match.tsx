@@ -7,6 +7,11 @@ import { fetchMatches, roomPhoto, type MatchRequest, type MatchResult } from '..
 import { indianStates } from '../../../../shared/india/locations'
 import { vibeQuestions } from '../../../../shared/india/quiz'
 
+const MATCH_STORAGE_KEY = 'roomsetu-india-match-v2'
+const LEGACY_MATCH_STORAGE_KEY = 'roomsetu-india-match'
+const MATCH_STORAGE_VERSION = 2
+const MATCH_TTL_MS = 24 * 60 * 60 * 1000
+
 const initial = (): MatchRequest => ({
   state: 'Uttar Pradesh', city: 'Kanpur', area: '', minRent: 3000, maxRent: 12000,
   date: new Date().toISOString().slice(0, 10), gender: 'other', preference: 'any', answers: {},
@@ -23,12 +28,22 @@ export default function IndiaMatch() {
   const [showSaved, setShowSaved] = useState(false)
   const touch = useRef<number | null>(null)
   useEffect(() => {
-    AsyncStorage.getItem('roomsetu-india-match').then(raw => {
-      if (raw) { const data = JSON.parse(raw); setSearch(data.search); setSaved(data.saved || []) }
+    AsyncStorage.removeItem(LEGACY_MATCH_STORAGE_KEY).catch(() => {})
+    AsyncStorage.getItem(MATCH_STORAGE_KEY).then(raw => {
+      if (!raw) return
+      const data = JSON.parse(raw)
+      if (data.version !== MATCH_STORAGE_VERSION || typeof data.expiresAt !== 'number' || Date.now() > data.expiresAt) {
+        AsyncStorage.removeItem(MATCH_STORAGE_KEY).catch(() => {})
+        return
+      }
+      if (data.search) setSearch(data.search)
+      if (Array.isArray(data.saved)) setSaved(data.saved)
     }).catch(() => {}).finally(() => setReady(true))
   }, [])
   useEffect(() => {
-    if (ready) AsyncStorage.setItem('roomsetu-india-match', JSON.stringify({ search, saved })).catch(() => {})
+    if (!ready) return
+    const payload = { version: MATCH_STORAGE_VERSION, expiresAt: Date.now() + MATCH_TTL_MS, search, saved }
+    AsyncStorage.setItem(MATCH_STORAGE_KEY, JSON.stringify(payload)).catch(() => {})
   }, [search, saved, ready])
   function set<K extends keyof MatchRequest>(key: K, value: MatchRequest[K]) {
     setSearch(s => ({ ...s, [key]: value }))

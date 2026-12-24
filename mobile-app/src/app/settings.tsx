@@ -5,11 +5,11 @@ import { Navigation } from '../components/navigation'
 import { useStore } from '../lib/store'
 
 export default function Settings() {
-  const { state, update, reset } = useStore()
+  const { state, update, logout } = useStore()
   function remove() {
     Alert.alert('Delete local demo data?', 'Your profile, swipes and messages on this device will be cleared.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { reset(); router.replace('/') } },
+      { text: 'Delete', style: 'destructive', onPress: () => { logout(); router.replace('/') } },
     ])
   }
   return <Screen scroll={false}>

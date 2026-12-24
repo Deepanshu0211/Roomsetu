@@ -1,10 +1,14 @@
 import { createRoom, listRooms, roomInputSchema } from '@backend/india/server'
+import { requireAuth } from '@backend/india/auth'
 import type { Room } from '@shared/india/types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request) {
+  const auth = requireAuth(request)
+  if (!auth.ok) return auth.response
+
   const params = new URL(request.url).searchParams
   const rawRent = params.get('maxRent')
   const maxRent = rawRent ? Number(rawRent) : undefined
@@ -27,6 +31,9 @@ export async function GET(request: Request) {
   return Response.json({ rooms })
 }
 export async function POST(request: Request) {
+  const auth = requireAuth(request)
+  if (!auth.ok) return auth.response
+
   let body: unknown
   try { body = await request.json() } catch {
     return Response.json({ error: 'Expected a JSON listing.' }, { status: 400 })

@@ -41,6 +41,7 @@ export function RoomForm() {
     try {
       const res = await fetch('/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
       const data = await res.json()
+      if (res.status === 401) throw new Error('Please sign in to publish a listing.')
       if (!res.ok) throw new Error(data.error || 'Could not save the listing.')
       router.push('/rooms/' + data.room.id)
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save the listing.') }

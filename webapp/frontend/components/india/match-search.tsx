@@ -9,6 +9,7 @@ import type { IndianState } from '@shared/india/locations'
 import type { Room } from '@shared/india/types'
 import type { Answers, Gender, Preference } from '@shared/matching/types'
 import type { MatchScore } from '@shared/matching/score'
+import { getSafeImageUrl } from '@shared/security/url'
 
 type Search = {
   state: IndianState; city: string; area: string; minRent: number; maxRent: number; date: string
@@ -55,6 +56,7 @@ export function MatchSearch() {
     setBusy(true); setError('')
     try {
       const res = await fetch('/api/matches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(search) })
+      if (res.status === 401) { setError('Please sign in to find vibe matches.'); return }
       if (!res.ok) throw new Error()
       setResults((await res.json()).results); setStep(vibeQuestions.length); setShowSaved(false)
     } catch { setError('Check your preferences and try again.') }
@@ -81,6 +83,7 @@ export function MatchSearch() {
     setBusy(true); setError('')
     try {
       const res = await fetch('/api/matches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })
+      if (res.status === 401) { setError('Please sign in to find vibe matches.'); return }
       if (!res.ok) throw new Error()
       setResults((await res.json()).results); setStep(vibeQuestions.length); setShowSaved(false)
     } catch { setError('Check your preferences and try again.') }
@@ -146,7 +149,7 @@ export function MatchSearch() {
           onTouchStart={e => { touch.current = e.touches[0].clientX }}
           onTouchEnd={e => { if (touch.current !== null) { const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 75) decide(dx > 0) }; touch.current = null }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={current.room.photoUrl || '/flat-bedroom.jpg'} alt="" className="h-56 w-full object-cover" />
+          <img src={getSafeImageUrl(current.room.photoUrl, '/flat-bedroom.jpg')} alt="" className="h-56 w-full object-cover" />
           <div className="space-y-3 p-5">
             <p className="inline-block rounded-full bg-primary/15 px-3 py-1 font-bold text-primary">{current.result.score === null ? 'No shared vibe answers' : current.result.score + '% match'}</p>
             <h2 className="text-2xl font-bold">{current.room.title} {current.room.demo && <small className="text-sm">· Sample</small>}</h2>

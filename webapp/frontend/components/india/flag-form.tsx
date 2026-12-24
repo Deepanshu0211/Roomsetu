@@ -7,6 +7,7 @@ export function FlagForm({ id }: { id: string }) {
     e.preventDefault()
     try {
       const res = await fetch(`/api/rooms/${id}/flag`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) })
+      if (res.status === 401) { setStatus('Please sign in to report a listing.'); return }
       if (!res.ok) throw new Error()
       setReason(''); setStatus('Report saved for review.')
     } catch { setStatus('Could not save the report. Try again.') }

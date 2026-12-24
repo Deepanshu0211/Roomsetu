@@ -114,6 +114,42 @@ export function scoreMatch(a: Person, b: Person, blocked = false): MatchScore {
   }
 }
 
+export const MAX_REASONABLE_RENT = 1_000_000
+
+export function validateBudgetRange(minRent: number, maxRent: number): string | null {
+  if (!Number.isFinite(minRent) || !Number.isFinite(maxRent)) return 'Budget values must be finite numbers.'
+  if (!Number.isInteger(minRent) || !Number.isInteger(maxRent)) return 'Budget values must be whole numbers.'
+  if (minRent < 0) return 'Minimum rent cannot be negative.'
+  if (maxRent < 1 || maxRent > MAX_REASONABLE_RENT) return `Maximum rent must be between 1 and ${MAX_REASONABLE_RENT}.`
+  if (minRent > maxRent) return 'Minimum rent cannot exceed maximum rent.'
+  return null
+}
+
+export function validateDealbreakers(answers: Answers): string | null {
+  for (const key of Object.keys(answers) as Question[]) {
+    const entry = answers[key]
+    if (!entry) continue
+    if (entry.dealbreaker !== undefined && typeof entry.dealbreaker !== 'boolean') {
+      return `Invalid dealbreaker flag for ${key}.`
+    }
+    const validType = typeof entry.value === 'string' || typeof entry.value === 'number' || typeof entry.value === 'boolean'
+    if (!validType) return `Invalid answer value for ${key}.`
+  }
+  return null
+}
+
+export function validateMatchConstraints(a: Person, b: Person, blocked = false): string | null {
+  const budgetError = validateBudgetRange(a.budget[0], a.budget[1])
+  if (budgetError) return budgetError
+  const targetBudgetError = validateBudgetRange(b.budget[0], b.budget[1])
+  if (targetBudgetError) return targetBudgetError
+  const dealbreakerErrorA = validateDealbreakers(a.answers)
+  if (dealbreakerErrorA) return dealbreakerErrorA
+  const dealbreakerErrorB = validateDealbreakers(b.answers)
+  if (dealbreakerErrorB) return dealbreakerErrorB
+  return filterReason(a, b, blocked)
+}
+
 export function rankMatches<T extends Person>(person: Person, candidates: T[], blockedIds: string[] = []) {
   return candidates.map(candidate => ({ candidate, result: scoreMatch(person, candidate, blockedIds.includes(candidate.id)) }))
     .filter((entry): entry is { candidate: T; result: Extract<MatchScore, { eligible: true }> } => entry.result.eligible)

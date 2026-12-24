@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { Image, Text, View } from 'react-native'
 import { Chip, Heading, Label, Muted, Screen, s } from '../../components/ui'
 import { roomFallback } from '../../components/room-card'
-import { apiBase, roomPhoto } from '../../lib/india-api'
+import { fetchRoomById, roomPhoto } from '../../lib/india-api'
 import type { Room } from '../../../../shared/india/types'
 
 export default function IndiaDetail() {
@@ -14,13 +14,15 @@ export default function IndiaDetail() {
   const error = listing?.id === id ? listing.error : undefined
   useEffect(() => {
     const controller = new AbortController()
-    fetch(apiBase + '/api/rooms/' + encodeURIComponent(id), { signal: controller.signal })
-      .then(async res => {
-        if (!res.ok) throw new Error()
-        const data = await res.json()
-        if (!controller.signal.aborted) setListing({ id, room: data.room })
+    fetchRoomById(id, controller.signal)
+      .then(fetched => {
+        if (!controller.signal.aborted) setListing({ id, room: fetched })
       })
-      .catch(e => { if (e.name !== 'AbortError') setListing({ id, error: 'Listing could not be loaded.' }) })
+      .catch(e => {
+        if (e.name !== 'AbortError') {
+          setListing({ id, error: e instanceof Error ? e.message : 'Listing could not be loaded.' })
+        }
+      })
     return () => controller.abort()
   }, [id])
   return <Screen back title="Room details">

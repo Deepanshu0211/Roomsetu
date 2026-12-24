@@ -7,6 +7,7 @@ import Image from "next/image"
 import { gsap } from "gsap"
 import { MapPin, IndianRupee, Users, Utensils, Wifi, Snowflake, ChevronRight, ImageIcon } from "lucide-react"
 import type { Listing } from "@/lib/data"
+import { getSafeImageUrl } from "@shared/security/url"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 
@@ -79,7 +80,10 @@ export function ListingCard({ listing }: ListingCardProps) {
       >
         <div className="relative aspect-[16/10] overflow-hidden" ref={imageRef}>
           <Image
-            src={listing.imageUrls[0] || "/placeholder.svg?height=300&width=400&query=modern student room interior"}
+            src={getSafeImageUrl(
+              listing.imageUrls?.[0],
+              "/placeholder.svg?height=300&width=400&query=modern student room interior",
+            )}
             alt={listing.title}
             fill
             className="object-cover"

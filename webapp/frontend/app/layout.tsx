@@ -4,6 +4,8 @@ import { Analytics } from "@vercel/analytics/next"
 import { IndiaNavigation } from "@/components/india/navigation"
 import { IndiaFooter } from "@/components/india/footer"
 import { ThemeProvider } from "@/components/theme-provider"
+import { ErrorBoundary } from "@/components/error-boundary"
+import { SessionGuard } from "@/components/session-guard"
 import { LocationProvider } from "@/lib/location-context"
 import "./globals.css"
 
@@ -49,8 +51,11 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <LocationProvider>
             <IndiaNavigation />
-            <main>{children}</main>
+            <ErrorBoundary>
+              <main>{children}</main>
+            </ErrorBoundary>
             <IndiaFooter />
+            <SessionGuard />
             <Analytics />
           </LocationProvider>
         </ThemeProvider>
