@@ -173,7 +173,7 @@ Every layer of the application has been hardened for production readiness:
 | Area | Protection Implemented | Key File |
 | --- | --- | --- |
 | **OTP Generation** | CSPRNG 6-digit codes (`crypto.randomInt`), HMAC-SHA256 hashed at rest, 5-minute TTL, constant-time compare (`timingSafeEqual`), single-use consumption. **Zero hardcoded OTP bypasses.** | `webapp/backend/india/auth.ts` |
-| **Rate Limiting & Lockout** | Max **5 OTP sends/hour** per phone hash; max **5 invalid verify attempts** before exponential backoff lockout (30s base, capped at 1h) with HTTP `429` + `Retry-After`. | `webapp/backend/india/auth.ts` |
+| **Rate Limiting & Lockout** | Max **3 OTP sends/hour** per phone hash; max **3 invalid verify attempts** before a **5-minute cooldown** (doubling exponentially on repeated streaks) with HTTP `429` + `Retry-After`. | `webapp/backend/india/auth.ts` |
 | **API Auth Guards** | Every `/api/rooms*`, `/api/matches`, and `/api/roommates*` handler enforces `requireAuth()` and returns **`401 Unauthorized`** without a valid signed session cookie or Bearer token. | `webapp/backend/routes/**` |
 | **Session Lifecycle** | 24h default / 30d "Remember me" HMAC-SHA256 sessions with inactivity timeout, `POST /api/auth/refresh`, and a 5-minute pre-expiry warning banner (`SessionGuard`). | `webapp/frontend/components/session-guard.tsx` |
 | **PII & Storage Hygiene** | Web persists auth state encrypted via Web Crypto **AES-GCM 256-bit** (key kept in `sessionStorage`, never next to ciphertext) with masked phones (`+91••••••3210`) + SHA-256 `phoneHash`. Mobile strips phone fields, **never persists chat messages**, and applies v2 schema versioning + TTL cleanup. | `webapp/frontend/lib/secure-storage.ts`, `mobile-app/src/lib/store.tsx` |

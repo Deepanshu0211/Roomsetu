@@ -72,7 +72,7 @@ export default function AddListingPage() {
       setFormData((prev) => ({
         ...prev,
         ownerName: prev.ownerName || user.name,
-        ownerPhone: prev.ownerPhone || user.phone,
+        ownerPhone: prev.ownerPhone || (user.phone && !user.phone.includes("•") ? user.phone : ""),
         city: prev.city || user.city,
       }))
     }

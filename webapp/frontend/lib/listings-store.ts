@@ -79,6 +79,32 @@ export const useListingsStore = create<ListingsStore>()(
     }),
     {
       name: "roomsetu-listings",
+      version: 2,
+      // Never persist plaintext phone/WhatsApp numbers from demo listings in localStorage.
+      partialize: (state) => ({
+        listings: state.listings.map(({ ownerPhone: _p, ownerWhatsapp: _w, ...rest }) => {
+          void _p
+          void _w
+          return { ...rest, ownerPhone: "", ownerWhatsapp: undefined }
+        }),
+      }),
+      merge: (persisted, current) => {
+        const saved = (persisted as Partial<ListingsStore> | undefined)?.listings
+        if (!Array.isArray(saved) || saved.length === 0) return current
+        const demoById = new Map(demoListings.map((d) => [d.id, d]))
+        const restored = saved.map((item) => {
+          const demo = demoById.get(item.id)
+          if (demo) {
+            return {
+              ...item,
+              ownerPhone: demo.ownerPhone,
+              ownerWhatsapp: demo.ownerWhatsapp,
+            }
+          }
+          return item
+        })
+        return { ...current, listings: restored }
+      },
     },
   ),
 )

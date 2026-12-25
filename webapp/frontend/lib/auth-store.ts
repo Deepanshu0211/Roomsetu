@@ -2,20 +2,15 @@
 
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
-import { mockUsers } from "./data"
 import {
   clearStorageKey,
-  decryptString,
   encryptedLocalStorage,
-  encryptString,
-  hashPhoneNumber,
   maskPhoneNumber,
 } from "./secure-storage"
 
 export const SESSION_DURATION_MS = 24 * 60 * 60 * 1000 // 24 hours
 export const SESSION_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 export const SESSION_WARNING_WINDOW_MS = 5 * 60 * 1000 // 5 minutes before expiration
-export const USERS_STORAGE_KEY = "roomsetu_users_v2"
 export const LEGACY_USERS_STORAGE_KEY = "roomsetu_users"
 
 export interface User {
@@ -33,10 +28,6 @@ export interface User {
   course?: string
 }
 
-interface StoredUserRecord extends User {
-  phoneHash: string
-}
-
 interface AuthStore {
   user: User | null
   isAuthenticated: boolean
@@ -49,6 +40,7 @@ interface AuthStore {
   register: (data: {
     name: string
     phone: string
+    otp?: string
     email?: string
     city: string
     userType: "landlord" | "student"
@@ -65,8 +57,18 @@ interface AuthStore {
   verifyOtpDetailed: (
     phone: string,
     otp: string,
-    options?: { rememberMe?: boolean; userType?: "student" | "landlord"; name?: string },
-  ) => Promise<{ success: boolean; error?: string; expiresAt?: number; phoneHash?: string }>
+    options?: {
+      mode?: "login" | "register"
+      rememberMe?: boolean
+      userType?: "student" | "landlord"
+      name?: string
+      email?: string
+      city?: string
+      college?: string
+      course?: string
+    },
+  ) => Promise<{ success: boolean; error?: string; expiresAt?: number; user?: User }>
+  hydrateFromServerSession: () => Promise<boolean>
   updateProfile: (data: Partial<User>) => void
   setRememberMe: (value: boolean) => void
   touchActivity: () => void
@@ -74,43 +76,11 @@ interface AuthStore {
   checkSession: () => boolean
 }
 
-async function readStoredUsers(): Promise<StoredUserRecord[]> {
-  if (typeof window === "undefined") return []
-  // Drop legacy plaintext user directory if present.
-  window.localStorage.removeItem(LEGACY_USERS_STORAGE_KEY)
-  const raw = window.localStorage.getItem(USERS_STORAGE_KEY)
-  if (!raw) return []
-  const decrypted = await decryptString(raw)
-  if (!decrypted) {
-    window.localStorage.removeItem(USERS_STORAGE_KEY)
-    return []
-  }
-  try {
-    const parsed = JSON.parse(decrypted)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-async function writeStoredUsers(users: StoredUserRecord[]): Promise<void> {
-  if (typeof window === "undefined") return
-  const sanitized = users.map((u) => ({
-    ...u,
-    // Ensure plaintext phone numbers are never stored.
-    phone: u.phone.includes("•") ? u.phone : maskPhoneNumber(u.phone),
-  }))
-  const encrypted = await encryptString(JSON.stringify(sanitized))
-  if (encrypted) {
-    window.localStorage.setItem(USERS_STORAGE_KEY, encrypted)
-  }
-}
-
 function sanitizeUserForPersistence(user: User | null): User | null {
   if (!user) return null
   return {
     ...user,
-    phone: user.phone.includes("•") ? user.phone : maskPhoneNumber(user.phone),
+    phone: user.phone && user.phone.includes("•") ? user.phone : maskPhoneNumber(user.phone || ""),
   }
 }
 
@@ -165,25 +135,36 @@ export const useAuthStore = create<AuthStore>()(
             body: JSON.stringify({
               phone,
               otp,
+              mode: options?.mode ?? "login",
               rememberMe: options?.rememberMe ?? get().rememberMe,
               userType: options?.userType,
               name: options?.name,
+              email: options?.email,
+              city: options?.city,
+              college: options?.college,
+              course: options?.course,
             }),
           })
           const data = (await res.json()) as {
             success?: boolean
             error?: string
             expiresAt?: number
-            user?: { phoneHash?: string }
+            user?: User & { maskedPhone?: string }
           }
           if (!res.ok || !data.success) {
             return { success: false, error: data.error || "Invalid or expired OTP." }
           }
           set({ demoOtp: null, otpExpiresAt: null })
+          const serverUser = data.user
+            ? sanitizeUserForPersistence({
+                ...data.user,
+                phone: data.user.maskedPhone || data.user.phone || maskPhoneNumber(phone),
+              })
+            : undefined
           return {
             success: true,
             expiresAt: data.expiresAt,
-            phoneHash: data.user?.phoneHash,
+            user: serverUser ?? undefined,
           }
         } catch {
           return { success: false, error: "Network error while verifying OTP." }
@@ -197,101 +178,20 @@ export const useAuthStore = create<AuthStore>()(
 
       login: async (phone: string, otp: string, rememberMe?: boolean) => {
         const shouldRemember = rememberMe ?? get().rememberMe
-        const phoneHash = await hashPhoneNumber(phone)
-        const users = await readStoredUsers()
-        const existingUser = users.find((u) => u.phoneHash === phoneHash)
-        let matchedMock: (typeof mockUsers)[number] | undefined
-        for (const candidate of mockUsers) {
-          if ((await hashPhoneNumber(candidate.phone)) === phoneHash) {
-            matchedMock = candidate
-            break
-          }
-        }
-
-        const profileForToken = existingUser || matchedMock
+        // Server verifies OTP AND confirms account exists before issuing any session cookie.
         const verified = await get().verifyOtpDetailed(phone, otp, {
+          mode: "login",
           rememberMe: shouldRemember,
-          userType: profileForToken?.userType,
-          name: profileForToken?.name,
         })
 
-        if (!verified.success) {
+        if (!verified.success || !verified.user) {
           return { success: false, error: verified.error || "Invalid or expired OTP." }
         }
 
         const now = Date.now()
         const expiresAt = verified.expiresAt ?? now + (shouldRemember ? SESSION_REMEMBER_MS : SESSION_DURATION_MS)
-        const masked = maskPhoneNumber(phone)
-
-        if (existingUser) {
-          const safeUser = sanitizeUserForPersistence({ ...existingUser, phone: masked, phoneHash })
-          set({
-            user: safeUser,
-            isAuthenticated: true,
-            expiresAt,
-            lastActivityAt: now,
-            rememberMe: shouldRemember,
-            demoOtp: null,
-            otpExpiresAt: null,
-          })
-          return { success: true }
-        }
-
-        if (matchedMock) {
-          const newUser: StoredUserRecord = {
-            id: Date.now().toString(),
-            name: matchedMock.name,
-            phone: masked,
-            phoneHash,
-            city: matchedMock.city,
-            createdAt: new Date().toISOString(),
-            isVerified: true,
-            userType: matchedMock.userType,
-            college: matchedMock.college,
-            course: matchedMock.course,
-          }
-          await writeStoredUsers([...users, newUser])
-          set({
-            user: sanitizeUserForPersistence(newUser),
-            isAuthenticated: true,
-            expiresAt,
-            lastActivityAt: now,
-            rememberMe: shouldRemember,
-            demoOtp: null,
-            otpExpiresAt: null,
-          })
-          return { success: true }
-        }
-
-        return { success: false, error: "No account found. Please register first." }
-      },
-
-      register: async (data) => {
-        const shouldRemember = data.rememberMe ?? get().rememberMe
-        const phoneHash = await hashPhoneNumber(data.phone)
-        const masked = maskPhoneNumber(data.phone)
-        const newUser: StoredUserRecord = {
-          id: Date.now().toString(),
-          name: data.name,
-          phone: masked,
-          phoneHash,
-          email: data.email,
-          city: data.city,
-          createdAt: new Date().toISOString(),
-          isVerified: true,
-          userType: data.userType,
-          college: data.college,
-          course: data.course,
-        }
-
-        const users = await readStoredUsers()
-        users.push(newUser)
-        await writeStoredUsers(users)
-
-        const now = Date.now()
-        const expiresAt = now + (shouldRemember ? SESSION_REMEMBER_MS : SESSION_DURATION_MS)
         set({
-          user: sanitizeUserForPersistence(newUser),
+          user: verified.user,
           isAuthenticated: true,
           expiresAt,
           lastActivityAt: now,
@@ -300,6 +200,80 @@ export const useAuthStore = create<AuthStore>()(
           otpExpiresAt: null,
         })
         return { success: true }
+      },
+
+      register: async (data) => {
+        const shouldRemember = data.rememberMe ?? get().rememberMe
+        if (!data.otp) {
+          return { success: false, error: "OTP verification is required to register." }
+        }
+        const verified = await get().verifyOtpDetailed(data.phone, data.otp, {
+          mode: "register",
+          rememberMe: shouldRemember,
+          name: data.name,
+          email: data.email,
+          city: data.city,
+          userType: data.userType,
+          college: data.college,
+          course: data.course,
+        })
+
+        if (!verified.success || !verified.user) {
+          return { success: false, error: verified.error || "Registration failed." }
+        }
+
+        const now = Date.now()
+        const expiresAt = verified.expiresAt ?? now + (shouldRemember ? SESSION_REMEMBER_MS : SESSION_DURATION_MS)
+        set({
+          user: verified.user,
+          isAuthenticated: true,
+          expiresAt,
+          lastActivityAt: now,
+          rememberMe: shouldRemember,
+          demoOtp: null,
+          otpExpiresAt: null,
+        })
+        return { success: true }
+      },
+
+      hydrateFromServerSession: async () => {
+        if (typeof window === "undefined") return false
+        try {
+          const res = await fetch("/api/auth/session")
+          if (!res.ok) return false
+          const data = (await res.json()) as {
+            authenticated?: boolean
+            expiresAt?: number
+            rememberMe?: boolean
+            user?: Omit<Partial<User>, "userType"> & { userType?: string }
+          }
+          if (!data.authenticated || !data.user || data.user.userType === "admin") {
+            return false
+          }
+          const safeUser = sanitizeUserForPersistence({
+            id: data.user.id || "",
+            name: data.user.name || "RoomSetu User",
+            phone: data.user.phone || "",
+            phoneHash: data.user.phoneHash,
+            email: data.user.email,
+            city: data.user.city || "",
+            createdAt: data.user.createdAt || new Date().toISOString(),
+            isVerified: Boolean(data.user.isVerified),
+            userType: data.user.userType === "landlord" ? "landlord" : "student",
+            college: data.user.college,
+            course: data.user.course,
+          })
+          set({
+            user: safeUser,
+            isAuthenticated: true,
+            expiresAt: data.expiresAt ?? Date.now() + SESSION_DURATION_MS,
+            lastActivityAt: Date.now(),
+            rememberMe: Boolean(data.rememberMe),
+          })
+          return true
+        } catch {
+          return false
+        }
       },
 
       logout: () => {
@@ -326,23 +300,10 @@ export const useAuthStore = create<AuthStore>()(
         const updatedUser = sanitizeUserForPersistence({
           ...currentUser,
           ...data,
-          // Never store plaintext phone edits.
           phone: data.phone ? maskPhoneNumber(data.phone) : currentUser.phone,
         })
         if (!updatedUser) return
         set({ user: updatedUser, lastActivityAt: Date.now() })
-
-        void readStoredUsers().then(async (users) => {
-          const index = users.findIndex((u) => u.id === currentUser.id)
-          if (index !== -1) {
-            users[index] = {
-              ...users[index],
-              ...updatedUser,
-              phoneHash: users[index].phoneHash,
-            }
-            await writeStoredUsers(users)
-          }
-        })
       },
 
       touchActivity: () => {
@@ -387,7 +348,7 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: "roomsetu-auth",
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => encryptedLocalStorage),
       partialize: (state) => ({
         user: sanitizeUserForPersistence(state.user),
@@ -396,8 +357,8 @@ export const useAuthStore = create<AuthStore>()(
         lastActivityAt: state.lastActivityAt,
         rememberMe: state.rememberMe,
       }),
-      migrate: (persistedState, version) => {
-        if (version < 2) {
+      migrate: (_persistedState, version) => {
+        if (version < 3) {
           return {
             user: null,
             isAuthenticated: false,
@@ -406,7 +367,7 @@ export const useAuthStore = create<AuthStore>()(
             rememberMe: false,
           }
         }
-        return persistedState as AuthStore
+        return _persistedState as AuthStore
       },
     },
   ),

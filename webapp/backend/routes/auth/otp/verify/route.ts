@@ -6,6 +6,7 @@ import {
   maskPhone,
   verifyStoredOtp,
 } from '@backend/india/auth'
+import { createServerUser, getUserByPhoneHash } from '@backend/india/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,9 +14,15 @@ export const dynamic = 'force-dynamic'
 const verifySchema = z.object({
   phone: z.string().trim().refine(isValidPhone, 'Enter a valid phone number.'),
   otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits.'),
+  mode: z.enum(['login', 'register']).optional(),
   rememberMe: z.boolean().optional(),
-  userType: z.enum(['student', 'landlord', 'demo']).optional(),
-  name: z.string().trim().max(80).optional(),
+  // Registration fields only used when mode === 'register' and no existing account exists.
+  name: z.string().trim().min(2).max(80).optional(),
+  email: z.string().trim().email().max(120).optional().or(z.literal('')),
+  city: z.string().trim().min(2).max(80).optional(),
+  userType: z.enum(['student', 'landlord']).optional(),
+  college: z.string().trim().max(120).optional(),
+  course: z.string().trim().max(120).optional(),
 })
 
 export async function POST(request: Request) {
@@ -43,12 +50,42 @@ export async function POST(request: Request) {
     )
   }
 
-  const userId = `usr_${verified.phoneHash.slice(0, 16)}`
+  const mode = parsed.data.mode ?? 'login'
+  let user = getUserByPhoneHash(verified.phoneHash)
+
+  if (mode === 'register') {
+    if (!user) {
+      if (!parsed.data.name || !parsed.data.city || !parsed.data.userType) {
+        return Response.json(
+          { success: false, error: 'Name, city, and account type are required to register.' },
+          { status: 400 },
+        )
+      }
+      user = createServerUser({
+        phoneHash: verified.phoneHash,
+        maskedPhone: maskPhone(parsed.data.phone),
+        name: parsed.data.name,
+        email: parsed.data.email || undefined,
+        city: parsed.data.city,
+        userType: parsed.data.userType,
+        college: parsed.data.userType === 'student' ? parsed.data.college : undefined,
+        course: parsed.data.userType === 'student' ? parsed.data.course : undefined,
+      })
+    }
+  } else if (!user) {
+    // Never issue a session cookie for an unregistered account on login.
+    return Response.json(
+      { success: false, error: 'No account found. Please register first.' },
+      { status: 404 },
+    )
+  }
+
+  // Always derive role, id, and name from the server user record (never trust client claims on login).
   const { token, payload } = createSessionToken({
-    sub: userId,
-    phoneHash: verified.phoneHash,
-    userType: parsed.data.userType || 'student',
-    name: parsed.data.name || 'RoomSetu User',
+    sub: user.id,
+    phoneHash: user.phoneHash,
+    userType: user.userType,
+    name: user.name,
     rememberMe: parsed.data.rememberMe,
   })
 
@@ -58,11 +95,18 @@ export async function POST(request: Request) {
       token,
       expiresAt: payload.exp,
       user: {
-        id: payload.sub,
-        phoneHash: payload.phoneHash,
-        maskedPhone: maskPhone(parsed.data.phone),
-        userType: payload.userType,
-        name: payload.name,
+        id: user.id,
+        name: user.name,
+        phone: user.maskedPhone,
+        phoneHash: user.phoneHash,
+        maskedPhone: user.maskedPhone,
+        email: user.email,
+        city: user.city,
+        userType: user.userType,
+        college: user.college,
+        course: user.course,
+        isVerified: user.isVerified,
+        createdAt: user.createdAt,
       },
     },
     {

@@ -28,7 +28,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default function RegisterPage() {
   const router = useRouter()
-  const { register, sendOtp, verifyOtpDetailed, isAuthenticated, demoOtp } = useAuthStore()
+  const { register, sendOtp, isAuthenticated, demoOtp } = useAuthStore()
 
   const [step, setStep] = useState<"details" | "otp">("details")
   const [userType, setUserType] = useState<"student" | "landlord">("student")
@@ -120,20 +120,10 @@ export default function RegisterPage() {
     setIsLoading(true)
     setError("")
 
-    const verified = await verifyOtpDetailed(`+91${formData.phone}`, otp, {
-      userType,
-      name: formData.name,
-    })
-    if (!verified.success) {
-      setError(verified.error || "Invalid or expired OTP.")
-      gsap.fromTo(cardRef.current, { x: -10 }, { x: 10, duration: 0.1, repeat: 3, yoyo: true })
-      setIsLoading(false)
-      return
-    }
-
     const result = await register({
       name: formData.name,
       phone: `+91${formData.phone}`,
+      otp,
       email: formData.email,
       city: formData.city,
       userType: userType,
@@ -150,6 +140,7 @@ export default function RegisterPage() {
       })
     } else {
       setError(result.error || "Registration failed")
+      gsap.fromTo(cardRef.current, { x: -10 }, { x: 10, duration: 0.1, repeat: 3, yoyo: true })
     }
     setIsLoading(false)
   }

@@ -1,5 +1,5 @@
 import { createRoom, listRooms, roomInputSchema } from '@backend/india/server'
-import { requireAuth } from '@backend/india/auth'
+import { checkActionRateLimit, requireAuth, ROOM_CREATE_MAX_PER_HOUR } from '@backend/india/auth'
 import type { Room } from '@shared/india/types'
 
 export const runtime = 'nodejs'
@@ -34,6 +34,14 @@ export async function POST(request: Request) {
   const auth = requireAuth(request)
   if (!auth.ok) return auth.response
 
+  const limit = checkActionRateLimit('room-create', auth.session.sub, ROOM_CREATE_MAX_PER_HOUR)
+  if (!limit.allowed) {
+    return Response.json(
+      { error: `Too many listings created. Try again in ${limit.retryAfterSeconds}s.` },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } },
+    )
+  }
+
   let body: unknown
   try { body = await request.json() } catch {
     return Response.json({ error: 'Expected a JSON listing.' }, { status: 400 })
@@ -42,5 +50,5 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: 'Check the listing fields and try again.', fields: parsed.error.flatten().fieldErrors }, { status: 400 })
   }
-  return Response.json({ room: createRoom(parsed.data) }, { status: 201 })
+  return Response.json({ room: createRoom(parsed.data, auth.session.sub) }, { status: 201 })
 }

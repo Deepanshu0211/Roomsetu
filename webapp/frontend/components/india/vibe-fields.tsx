@@ -1,5 +1,5 @@
 'use client'
-import { vibeQuestions } from '@shared/india/quiz'
+import { findVibeOptionValue, vibeQuestions } from '@shared/india/quiz'
 import type { Answers, Question } from '@shared/matching/types'
 
 export function VibeFields({ answers, onChange }: { answers: Answers; onChange: (answers: Answers) => void }) {
@@ -12,11 +12,9 @@ export function VibeFields({ answers, onChange }: { answers: Answers; onChange: 
   return <div className="space-y-4">
     {vibeQuestions.map(q => <div key={q.key} className="rounded-xl border border-border p-3">
       <label className="block space-y-2 font-semibold">{q.title}
+        {q.scaleHint && <span className="block text-xs font-normal text-muted-foreground">{q.scaleHint}</span>}
         <select className="w-full rounded-lg border border-border bg-background p-2" value={answers[q.key]?.value === undefined ? '' : String(answers[q.key]?.value)}
-          onChange={e => {
-            const value = q.options.find(([v]) => String(v) === e.target.value)?.[0]
-            set(q.key, value, answers[q.key]?.dealbreaker)
-          }}>
+          onChange={e => set(q.key, findVibeOptionValue(q.key, e.target.value), answers[q.key]?.dealbreaker)}>
           <option value="">Skip</option>
           {q.options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>

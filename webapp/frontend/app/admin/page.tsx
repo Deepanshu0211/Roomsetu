@@ -27,8 +27,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Footer } from "@/components/footer"
 
-const ADMIN_PASSWORD = "admin123"
-
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [password, setPassword] = useState("")
@@ -36,6 +34,16 @@ export default function AdminPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<"all" | "approved" | "pending" | "hidden">("all")
+
+  useEffect(() => {
+    fetch("/api/auth/session")
+      .then(async (res) => {
+        if (!res.ok) return
+        const data = (await res.json()) as { user?: { userType?: string } }
+        if (data.user?.userType === "admin") setIsAuthenticated(true)
+      })
+      .catch(() => {})
+  }, [])
 
   const loginRef = useRef<HTMLDivElement>(null)
   const dashboardRef = useRef<HTMLDivElement>(null)
@@ -99,17 +107,28 @@ export default function AdminPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setError("")
 
-    await new Promise((resolve) => setTimeout(resolve, 500))
-
-    if (password === ADMIN_PASSWORD) {
-      setIsAuthenticated(true)
-      setError("")
-    } else {
-      setError("Incorrect password")
-      gsap.fromTo(loginRef.current, { x: -15 }, { x: 15, duration: 0.08, repeat: 5, yoyo: true, ease: "power2.inOut" })
+    try {
+      const res = await fetch("/api/auth/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (res.ok && data.success) {
+        setIsAuthenticated(true)
+        setPassword("")
+        setError("")
+      } else {
+        setError(data.error || "Incorrect password")
+        gsap.fromTo(loginRef.current, { x: -15 }, { x: 15, duration: 0.08, repeat: 5, yoyo: true, ease: "power2.inOut" })
+      }
+    } catch {
+      setError("Could not reach the authentication server.")
+    } finally {
+      setIsLoading(false)
     }
-    setIsLoading(false)
   }
 
   const toggleStatus = (id: string, currentStatus: Listing["status"]) => {

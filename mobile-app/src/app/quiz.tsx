@@ -2,22 +2,10 @@ import { router } from 'expo-router'
 import { Switch, Text, View } from 'react-native'
 import { Button, Choice, colors, Heading, Muted, Range, Screen, s } from '../components/ui'
 import { useStore } from '../lib/store'
-import type { Question } from '../../../shared/matching/types'
+import { getQuizQuestions } from '../../../shared/india/quiz'
 
-type QuizItem = { key: Question; title: string; options?: [string, string][]; scale?: boolean }
-const questions: QuizItem[] = [
-  { key: 'sleep', title: 'When do you usually sleep?', options: [['early', 'Early bird'], ['normal', 'Normal schedule'], ['night', 'Night owl']] },
-  { key: 'food', title: 'What is your food preference?', options: [['veg', 'Vegetarian'], ['non_veg', 'Non-vegetarian'], ['eggetarian', 'Eggetarian'], ['no_preference', 'No preference']] },
-  { key: 'nonveg_kitchen', title: 'Is non-veg cooking okay in the shared kitchen?', options: [['yes', 'Yes'], ['no', 'No']] },
-  { key: 'cleanliness', title: 'How tidy do you like your home?', scale: true },
-  { key: 'guests', title: 'How often do you have guests?', options: [['never', 'Never'], ['rarely', 'Rarely'], ['sometimes', 'Sometimes'], ['often', 'Often']] },
-  { key: 'smoking', title: 'What is your smoking preference?', options: [['no', 'No smoking'], ['outside_only', 'Outside only'], ['yes', 'Yes']] },
-  { key: 'drinking', title: 'What is your drinking preference?', options: [['no', 'No'], ['occasionally', 'Occasionally'], ['yes', 'Yes']] },
-  { key: 'work_hours', title: 'When do you study or work?', options: [['day', 'Day'], ['evening', 'Evening'], ['night', 'Night'], ['irregular', 'Irregular'], ['work_from_home', 'Work from home']] },
-  { key: 'social_mood', title: 'What is your social mood?', options: [['daytime_party', 'Daytime party'], ['nighttime_party', 'Nighttime party'], ['balanced', 'Balanced'], ['chill', 'Chill homebody'], ['focused', 'Workaholic / focused']] },
-  { key: 'noise', title: 'How much noise can you comfortably handle?', scale: true },
-  { key: 'budget', title: 'What is your monthly budget ceiling?' },
-]
+const questions = getQuizQuestions({ includeBudget: true })
+
 export default function Quiz() {
   const { state, update } = useStore()
   const index = Math.min(state.quizStep, questions.length - 1)
@@ -39,12 +27,14 @@ export default function Quiz() {
   return <Screen back title="Vibe quiz">
     <Muted>Question {index + 1} of {questions.length}</Muted>
     <View style={s.track}><View style={[s.fill, { width: `${((index + 1) / questions.length) * 100}%` }]} /></View>
-    <Heading>{q.title}</Heading>
-    {q.scale && <>
-      <Muted>{q.key === 'cleanliness' ? '1 = relaxed · 5 = very tidy' : '1 = quiet · 5 = very tolerant'}</Muted>
-      {[1, 2, 3, 4, 5].map(v => <Choice key={v} label={String(v)} selected={answer?.value === v} onPress={() => save(v)} />)}
+    <Heading>{q.prompt}</Heading>
+    {q.kind === 'scale' && q.key !== 'budget' && <>
+      {q.scaleHint && <Muted>{q.scaleHint}</Muted>}
+      {(q.options ?? []).map(([v, label]) => <Choice key={String(v)} label={`${v} · ${label}`} selected={answer?.value === v} onPress={() => save(v)} />)}
     </>}
-    {q.options?.map(([value, label]) => <Choice key={value} label={label} selected={answer?.value === value} onPress={() => save(value)} />)}
+    {q.kind === 'choice' && q.options?.map(([value, label]) => (
+      <Choice key={String(value)} label={label} selected={answer?.value === value} onPress={() => save(value)} />
+    ))}
     {q.key === 'budget' && <>
       <Muted>₹{state.profile.budget[0].toLocaleString('en-IN')}–₹{state.profile.budget[1].toLocaleString('en-IN')} per month</Muted>
       <Muted>Minimum</Muted>

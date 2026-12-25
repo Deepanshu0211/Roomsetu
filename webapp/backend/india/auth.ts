@@ -1,19 +1,31 @@
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  scryptSync,
+  timingSafeEqual,
+} from 'node:crypto'
 
 export const SESSION_COOKIE_NAME = 'roomsetu_session'
 export const OTP_TTL_MS = 5 * 60 * 1000 // 5 minutes
-export const OTP_MAX_REQUESTS_PER_HOUR = 5
+export const OTP_MAX_REQUESTS_PER_HOUR = 3
 export const OTP_RATE_WINDOW_MS = 60 * 60 * 1000 // 1 hour
-export const OTP_MAX_VERIFY_ATTEMPTS = 5
-export const OTP_LOCKOUT_BASE_MS = 30 * 1000 // 30s base backoff, doubles per failure streak
+export const OTP_MAX_VERIFY_ATTEMPTS = 3
+export const OTP_LOCKOUT_BASE_MS = 5 * 60 * 1000 // 5-minute cooldown after 3 failed attempts
 export const SESSION_DEFAULT_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours
 export const SESSION_REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
-export const DEMO_USER_ID = 'demo-user'
+export const MAX_IN_MEMORY_RECORDS = 10_000
+export const ROOM_CREATE_MAX_PER_HOUR = 20
+export const ROOM_FLAG_MAX_PER_HOUR = 15
+export const ADMIN_LOGIN_MAX_PER_HOUR = 5
 
 export interface SessionPayload {
+  jti: string
   sub: string
   phoneHash: string
-  userType: 'student' | 'landlord' | 'demo'
+  userType: 'student' | 'landlord' | 'admin' | 'demo'
   name: string
   iat: number
   exp: number
@@ -32,10 +44,16 @@ interface RateLimitRecord {
   lockedUntil: number
 }
 
+interface ActionRateRecord {
+  timestamps: number[]
+}
+
 type AuthGlobal = typeof globalThis & {
   __roomsetuSessionSecret?: string
   __roomsetuOtpStore?: Map<string, OtpRecord>
   __roomsetuOtpRateLimit?: Map<string, RateLimitRecord>
+  __roomsetuActionRateLimit?: Map<string, ActionRateRecord>
+  __roomsetuRevokedJtis?: Map<string, number>
 }
 
 const g = globalThis as AuthGlobal
@@ -43,6 +61,11 @@ const g = globalThis as AuthGlobal
 function getSessionSecret(): string {
   const envSecret = process.env.ROOMSETU_SESSION_SECRET
   if (envSecret && envSecret.length >= 32) return envSecret
+
+  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+    throw new Error('ROOMSETU_SESSION_SECRET must be set to a random string of at least 32 characters in production.')
+  }
+
   if (!g.__roomsetuSessionSecret) {
     g.__roomsetuSessionSecret = randomBytes(32).toString('hex')
   }
@@ -57,6 +80,50 @@ function getOtpStore(): Map<string, OtpRecord> {
 function getRateLimitStore(): Map<string, RateLimitRecord> {
   if (!g.__roomsetuOtpRateLimit) g.__roomsetuOtpRateLimit = new Map()
   return g.__roomsetuOtpRateLimit
+}
+
+function getActionRateLimitStore(): Map<string, ActionRateRecord> {
+  if (!g.__roomsetuActionRateLimit) g.__roomsetuActionRateLimit = new Map()
+  return g.__roomsetuActionRateLimit
+}
+
+function getRevokedJtiStore(): Map<string, number> {
+  if (!g.__roomsetuRevokedJtis) g.__roomsetuRevokedJtis = new Map()
+  return g.__roomsetuRevokedJtis
+}
+
+function capMapSize<K, V>(map: Map<K, V>) {
+  while (map.size > MAX_IN_MEMORY_RECORDS) {
+    const oldestKey = map.keys().next().value
+    if (oldestKey === undefined) break
+    map.delete(oldestKey)
+  }
+}
+
+export function pruneExpiredAuthEntries(now = Date.now()) {
+  const otpStore = getOtpStore()
+  for (const [key, entry] of otpStore) {
+    if (now > entry.expiresAt) otpStore.delete(key)
+  }
+
+  const rateStore = getRateLimitStore()
+  for (const [key, entry] of rateStore) {
+    entry.requests = entry.requests.filter(ts => now - ts < OTP_RATE_WINDOW_MS)
+    if (entry.requests.length === 0 && entry.lockedUntil <= now && entry.failedVerifications === 0) {
+      rateStore.delete(key)
+    }
+  }
+
+  const actionStore = getActionRateLimitStore()
+  for (const [key, entry] of actionStore) {
+    entry.timestamps = entry.timestamps.filter(ts => now - ts < OTP_RATE_WINDOW_MS)
+    if (entry.timestamps.length === 0) actionStore.delete(key)
+  }
+
+  const revoked = getRevokedJtiStore()
+  for (const [jti, exp] of revoked) {
+    if (now > exp) revoked.delete(jti)
+  }
 }
 
 export function normalizePhone(phone: string): string {
@@ -92,6 +159,39 @@ function safeEqualHex(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB)
 }
 
+export function checkActionRateLimit(
+  scope: string,
+  actorId: string,
+  maxPerWindow: number,
+  windowMs = OTP_RATE_WINDOW_MS,
+): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
+  const now = Date.now()
+  pruneExpiredAuthEntries(now)
+  const key = `${scope}:${actorId}`
+  const store = getActionRateLimitStore()
+  const record = store.get(key) ?? { timestamps: [] }
+  record.timestamps = record.timestamps.filter(ts => now - ts < windowMs)
+  if (record.timestamps.length >= maxPerWindow) {
+    const oldest = record.timestamps[0]
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000))
+    store.set(key, record)
+    return { allowed: false, retryAfterSeconds }
+  }
+  record.timestamps.push(now)
+  store.set(key, record)
+  capMapSize(store)
+  return { allowed: true }
+}
+
+export function verifyAdminPassword(candidate: string): boolean {
+  const configured = process.env.ROOMSETU_ADMIN_PASSWORD
+  if (!configured || configured.length < 8) return false
+  const salt = 'roomsetu-admin-v1'
+  const candidateHash = scryptSync(candidate, salt, 32)
+  const expectedHash = scryptSync(configured, salt, 32)
+  return timingSafeEqual(candidateHash, expectedHash)
+}
+
 export function generateAndStoreOtp(phone: string): {
   success: boolean
   code?: string
@@ -104,6 +204,7 @@ export function generateAndStoreOtp(phone: string): {
   }
 
   const now = Date.now()
+  pruneExpiredAuthEntries(now)
   const key = hashPhone(phone)
   const rateStore = getRateLimitStore()
   const record = rateStore.get(key) ?? { requests: [], failedVerifications: 0, lockedUntil: 0 }
@@ -132,13 +233,16 @@ export function generateAndStoreOtp(phone: string): {
   const code = randomInt(100000, 1000000).toString()
   const expiresAt = now + OTP_TTL_MS
 
-  getOtpStore().set(key, {
+  const otpStore = getOtpStore()
+  otpStore.set(key, {
     codeHash: hashOtp(key, code),
     expiresAt,
     attempts: 0,
   })
+  capMapSize(otpStore)
   record.requests.push(now)
   rateStore.set(key, record)
+  capMapSize(rateStore)
 
   return { success: true, code, expiresAt }
 }
@@ -154,6 +258,7 @@ export function verifyStoredOtp(phone: string, otp: string): {
   }
 
   const now = Date.now()
+  pruneExpiredAuthEntries(now)
   const key = hashPhone(phone)
   const rateStore = getRateLimitStore()
   const rateRecord = rateStore.get(key) ?? { requests: [], failedVerifications: 0, lockedUntil: 0 }
@@ -187,6 +292,7 @@ export function verifyStoredOtp(phone: string, otp: string): {
       rateRecord.lockedUntil = now + lockoutMs
       otpStore.delete(key)
       rateStore.set(key, rateRecord)
+      capMapSize(rateStore)
       const retryAfterSeconds = Math.ceil(lockoutMs / 1000)
       return {
         success: false,
@@ -196,6 +302,7 @@ export function verifyStoredOtp(phone: string, otp: string): {
     }
     otpStore.set(key, stored)
     rateStore.set(key, rateRecord)
+    capMapSize(rateStore)
     return {
       success: false,
       error: `Invalid OTP. ${OTP_MAX_VERIFY_ATTEMPTS - stored.attempts} attempt(s) remaining.`,
@@ -233,6 +340,7 @@ export function createSessionToken(params: {
   const rememberMe = Boolean(params.rememberMe)
   const ttl = rememberMe ? SESSION_REMEMBER_TTL_MS : SESSION_DEFAULT_TTL_MS
   const payload: SessionPayload = {
+    jti: randomUUID(),
     sub: params.sub,
     phoneHash: params.phoneHash,
     userType: params.userType,
@@ -264,10 +372,20 @@ export function verifySessionToken(token: string | undefined | null): SessionPay
     const parsed = JSON.parse(base64UrlDecode(body)) as SessionPayload
     if (!parsed || typeof parsed.sub !== 'string' || typeof parsed.exp !== 'number') return null
     if (Date.now() > parsed.exp) return null
+    if (parsed.jti && getRevokedJtiStore().has(parsed.jti)) return null
     return parsed
   } catch {
     return null
   }
+}
+
+export function revokeSessionToken(token: string | undefined | null): void {
+  const payload = verifySessionToken(token)
+  if (!payload || !payload.jti) return
+  const revoked = getRevokedJtiStore()
+  revoked.set(payload.jti, payload.exp)
+  pruneExpiredAuthEntries()
+  capMapSize(revoked)
 }
 
 export function extractTokenFromRequest(request: Request): string | null {
@@ -328,4 +446,6 @@ export function buildClearSessionCookie(): string {
 export function __resetAuthStoresForTest() {
   getOtpStore().clear()
   getRateLimitStore().clear()
+  getActionRateLimitStore().clear()
+  getRevokedJtiStore().clear()
 }

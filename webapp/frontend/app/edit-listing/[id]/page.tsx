@@ -8,6 +8,7 @@ import { Check, Plus, Home, MapPin, IndianRupee, Camera, User, ArrowLeft, Loader
 import { allCities, cities, amenities as amenitiesList } from "@/lib/data"
 import { useListingsStore, getListingById } from "@/lib/listings-store"
 import { useAuthStore } from "@/lib/auth-store"
+import { hashPhoneNumber } from "@/lib/secure-storage"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -95,8 +96,30 @@ export default function EditListingPage() {
     }
   }, [listing])
 
-  // Check ownership
-  const isOwner = listing && (listing.ownerId === user?.id || listing.ownerPhone === user?.phone)
+  // Check ownership using ownerId or SHA-256 phoneHash (never compare against masked phone strings).
+  const [ownerPhoneMatch, setOwnerPhoneMatch] = useState(false)
+  useEffect(() => {
+    if (!listing || !user) {
+      setOwnerPhoneMatch(false)
+      return
+    }
+    if (listing.ownerId === user.id || listing.ownerPhone === user.phone) {
+      setOwnerPhoneMatch(true)
+      return
+    }
+    if (user.phoneHash && listing.ownerPhone) {
+      let active = true
+      void hashPhoneNumber(listing.ownerPhone).then((h) => {
+        if (active) setOwnerPhoneMatch(h === user.phoneHash)
+      })
+      return () => {
+        active = false
+      }
+    }
+    setOwnerPhoneMatch(false)
+  }, [listing, user])
+
+  const isOwner = Boolean(listing && (listing.ownerId === user?.id || ownerPhoneMatch))
 
   if (!listing) {
     return (

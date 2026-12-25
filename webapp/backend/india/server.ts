@@ -8,6 +8,21 @@ import type { Room, RoomInput, Roommate, RoommateInput } from '@shared/india/typ
 import type { Answers } from '@shared/matching/types'
 import { vibeQuestions } from '@shared/india/quiz'
 import { isValidImageUrl } from '@shared/security/url'
+import { hashPhone, maskPhone } from './auth'
+
+export interface ServerUser {
+  id: string
+  phoneHash: string
+  maskedPhone: string
+  name: string
+  email?: string
+  city: string
+  userType: 'student' | 'landlord'
+  college?: string
+  course?: string
+  isVerified: boolean
+  createdAt: string
+}
 
 export const answersSchema = z.record(z.object({
   value: z.union([z.string().max(50), z.number().min(1).max(5), z.boolean()]),
@@ -70,11 +85,55 @@ function database() {
       createdAt TEXT NOT NULL, demo INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS roommates_location ON roommates(state, city);
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      phoneHash TEXT NOT NULL UNIQUE,
+      maskedPhone TEXT NOT NULL,
+      name TEXT NOT NULL,
+      email TEXT,
+      city TEXT NOT NULL,
+      userType TEXT NOT NULL,
+      college TEXT,
+      course TEXT,
+      isVerified INTEGER NOT NULL DEFAULT 1,
+      createdAt TEXT NOT NULL
+    );
   `)
   // Add fields to databases created by the first nationwide preview.
   const columns = db.prepare('PRAGMA table_info(rooms)').all().map(c => c.name)
   if (!columns.includes('gender')) db.exec("ALTER TABLE rooms ADD COLUMN gender TEXT NOT NULL DEFAULT 'other'")
   if (!columns.includes('answers')) db.exec("ALTER TABLE rooms ADD COLUMN answers TEXT NOT NULL DEFAULT '{}'")
+  if (!columns.includes('ownerId')) db.exec("ALTER TABLE rooms ADD COLUMN ownerId TEXT")
+  if (!db.prepare("SELECT key FROM app_meta WHERE key = 'demo-users-seeded'").get()) {
+    const demoUsers = [
+      { id: 'demo-landlord-1', phone: '+919876543210', name: 'Rajesh Kumar', city: 'Prayagraj', userType: 'landlord' as const },
+      { id: 'demo-landlord-2', phone: '+919876543211', name: 'Sunita Devi', city: 'Prayagraj', userType: 'landlord' as const },
+      { id: 'demo-landlord-3', phone: '+919999999999', name: 'Demo Landlord', city: 'Delhi', userType: 'landlord' as const },
+      { id: 'demo-student-1', phone: '+919111111111', name: 'Rahul Verma', city: 'Prayagraj', userType: 'student' as const, college: 'IIIT Allahabad', course: 'B.Tech CSE' },
+      { id: 'demo-student-2', phone: '+919222222222', name: 'Priya Singh', city: 'Delhi', userType: 'student' as const, college: 'Delhi University', course: 'B.Com Honours' },
+      { id: 'demo-student-3', phone: '+919333333333', name: 'Amit Patel', city: 'Kota', userType: 'student' as const, college: 'Allen Career Institute', course: 'IIT-JEE Prep' },
+    ]
+    const stmt = db.prepare(`INSERT OR IGNORE INTO users
+      (id,phoneHash,maskedPhone,name,email,city,userType,college,course,isVerified,createdAt)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+    const nowIso = new Date().toISOString()
+    for (const u of demoUsers) {
+      stmt.run(
+        u.id,
+        hashPhone(u.phone),
+        maskPhone(u.phone),
+        u.name,
+        null,
+        u.city,
+        u.userType,
+        u.college ?? null,
+        u.course ?? null,
+        1,
+        nowIso,
+      )
+    }
+    db.prepare("INSERT OR IGNORE INTO app_meta (key) VALUES ('demo-users-seeded')").run()
+  }
   if (!db.prepare("SELECT key FROM app_meta WHERE key = 'seeded'").get()) {
     seed(db)
     db.prepare("INSERT OR IGNORE INTO app_meta (key) VALUES ('seeded')").run()
@@ -129,14 +188,14 @@ function database() {
   globalDb.roomsetuDb = db
   return db
 }
-function insert(db: DatabaseSync, input: RoomInput, id: string, demo: boolean): Room {
+function insert(db: DatabaseSync, input: RoomInput, id: string, demo: boolean, ownerId?: string): Room {
   const room = { ...input, id, createdAt: new Date().toISOString(), demo }
   db.prepare(`INSERT OR IGNORE INTO rooms
-    (id,title,description,state,city,area,rent,deposit,type,furnishing,preference,availableFrom,photoUrl,createdAt,demo,gender,answers)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    (id,title,description,state,city,area,rent,deposit,type,furnishing,preference,availableFrom,photoUrl,createdAt,demo,gender,answers,ownerId)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     room.id, room.title, room.description, room.state, room.city, room.area, room.rent,
     room.deposit, room.type, room.furnishing, room.preference, room.availableFrom,
-    room.photoUrl, room.createdAt, demo ? 1 : 0, room.gender || 'other', JSON.stringify(room.answers || {}),
+    room.photoUrl, room.createdAt, demo ? 1 : 0, room.gender || 'other', JSON.stringify(room.answers || {}), ownerId ?? null,
   )
   return room
 }
@@ -193,8 +252,8 @@ export function getRoom(id: string): Room | undefined {
   const row = database().prepare('SELECT * FROM rooms WHERE id = ?').get(id)
   return row ? asRoom(row) : undefined
 }
-export function createRoom(input: RoomInput): Room {
-  return insert(database(), input, randomUUID(), false)
+export function createRoom(input: RoomInput, ownerId?: string): Room {
+  return insert(database(), input, randomUUID(), false, ownerId)
 }
 export function flagRoom(id: string, reason: string): boolean {
   if (!getRoom(id)) return false
@@ -220,4 +279,60 @@ export function listRoommates(state?: string, city?: string): Roommate[] {
     WHERE (? = '' OR lower(state) = lower(?)) AND (? = '' OR lower(city) = lower(?))
     ORDER BY demo ASC, createdAt DESC LIMIT 5000`).all(state || '', state || '', city || '', city || '')
   return rows.map(row => ({ ...row, answers: JSON.parse(String(row.answers)), demo: Boolean(row.demo) }) as Roommate)
+}
+
+function asServerUser(row: Record<string, unknown>): ServerUser {
+  return {
+    id: String(row.id),
+    phoneHash: String(row.phoneHash),
+    maskedPhone: String(row.maskedPhone),
+    name: String(row.name),
+    email: row.email ? String(row.email) : undefined,
+    city: String(row.city),
+    userType: row.userType === 'landlord' ? 'landlord' : 'student',
+    college: row.college ? String(row.college) : undefined,
+    course: row.course ? String(row.course) : undefined,
+    isVerified: Boolean(row.isVerified),
+    createdAt: String(row.createdAt),
+  }
+}
+
+export function getUserByPhoneHash(phoneHash: string): ServerUser | undefined {
+  const row = database().prepare('SELECT * FROM users WHERE phoneHash = ?').get(phoneHash) as Record<string, unknown> | undefined
+  return row ? asServerUser(row) : undefined
+}
+
+export function getUserById(id: string): ServerUser | undefined {
+  const row = database().prepare('SELECT * FROM users WHERE id = ?').get(id) as Record<string, unknown> | undefined
+  return row ? asServerUser(row) : undefined
+}
+
+export function createServerUser(input: {
+  phoneHash: string
+  maskedPhone: string
+  name: string
+  email?: string
+  city: string
+  userType: 'student' | 'landlord'
+  college?: string
+  course?: string
+}): ServerUser {
+  const id = `usr_${input.phoneHash.slice(0, 16)}`
+  const createdAt = new Date().toISOString()
+  database().prepare(`INSERT OR IGNORE INTO users
+    (id,phoneHash,maskedPhone,name,email,city,userType,college,course,isVerified,createdAt)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
+    id,
+    input.phoneHash,
+    input.maskedPhone,
+    input.name.trim().slice(0, 80),
+    input.email?.trim() || null,
+    input.city.trim().slice(0, 80),
+    input.userType,
+    input.college?.trim() || null,
+    input.course?.trim() || null,
+    1,
+    createdAt,
+  )
+  return getUserByPhoneHash(input.phoneHash)!
 }

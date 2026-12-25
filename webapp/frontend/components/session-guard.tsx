@@ -5,8 +5,23 @@ import { SESSION_WARNING_WINDOW_MS, useAuthStore } from "@/lib/auth-store"
 import { Button } from "@/components/ui/button"
 
 export function SessionGuard() {
-  const { isAuthenticated, expiresAt, checkSession, refreshSession, touchActivity, logout } = useAuthStore()
+  const {
+    isAuthenticated,
+    expiresAt,
+    checkSession,
+    refreshSession,
+    touchActivity,
+    hydrateFromServerSession,
+    logout,
+  } = useAuthStore()
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
+
+  // Restore client auth state from HttpOnly session cookie (fixes 30-day "Remember me" across restarts).
+  useEffect(() => {
+    if (!isAuthenticated) {
+      void hydrateFromServerSession()
+    }
+  }, [isAuthenticated, hydrateFromServerSession])
 
   useEffect(() => {
     if (!isAuthenticated) {

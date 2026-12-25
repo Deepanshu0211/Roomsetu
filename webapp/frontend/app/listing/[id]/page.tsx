@@ -23,6 +23,7 @@ import {
   ChevronLeft,
 } from "lucide-react"
 import { useListingsStore, getListingById } from "@/lib/listings-store"
+import { getSafeImageUrl } from "@shared/security/url"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -155,11 +156,10 @@ export default function ListingDetailPage() {
             <div ref={imageRef} className="relative" style={{ perspective: "1000px" }}>
               <div className="relative aspect-[4/3] rounded-3xl overflow-hidden bg-secondary">
                 <Image
-                  src={
-                    listing.imageUrls[currentImageIndex] ||
-                    "/placeholder.svg?height=600&width=800&query=modern student room interior" ||
-                    "/placeholder.svg"
-                  }
+                  src={getSafeImageUrl(
+                    listing.imageUrls[currentImageIndex],
+                    "/placeholder.svg?height=600&width=800&query=modern student room interior",
+                  )}
                   alt={listing.title}
                   fill
                   className="object-cover"
@@ -237,7 +237,7 @@ export default function ListingDetailPage() {
                           : "border-transparent opacity-60 hover:opacity-100"
                       }`}
                     >
-                      <Image src={url || "/placeholder.svg"} alt={`Photo ${index + 1}`} fill className="object-cover" />
+                      <Image src={getSafeImageUrl(url, "/placeholder.svg")} alt={`Photo ${index + 1}`} fill className="object-cover" />
                     </button>
                   ))}
                 </div>
@@ -372,7 +372,9 @@ export default function ListingDetailPage() {
                         href={`https://wa.me/${listing.ownerWhatsapp.replace(
                           /[^0-9]/g,
                           "",
-                        )}?text=Hi, I'm interested in your listing "${listing.title}" on RoomSetu.`}
+                        )}?text=${encodeURIComponent(
+                          `Hi, I'm interested in your listing "${listing.title}" on RoomSetu.`,
+                        )}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

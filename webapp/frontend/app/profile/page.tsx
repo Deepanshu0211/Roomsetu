@@ -29,6 +29,8 @@ import {
   Heart,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/auth-store"
+import { hashPhoneNumber } from "@/lib/secure-storage"
+import { getSafeImageUrl } from "@shared/security/url"
 import { useListingsStore } from "@/lib/listings-store"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -78,11 +80,35 @@ export default function ProfilePage() {
     course: user?.course || "",
   })
 
+  // Compute SHA-256 hashes for ownerPhones in memory so ownership works without storing plaintext user.phone.
+  const [ownedPhoneIds, setOwnedPhoneIds] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    if (!user?.phoneHash || user.userType === "student") {
+      setOwnedPhoneIds(new Set())
+      return
+    }
+    let active = true
+    void Promise.all(
+      listings.map(async (l) => {
+        if (!l.ownerPhone) return null
+        const h = await hashPhoneNumber(l.ownerPhone)
+        return h === user.phoneHash ? l.id : null
+      }),
+    ).then((matches) => {
+      if (active) setOwnedPhoneIds(new Set(matches.filter((id): id is string => Boolean(id))))
+    })
+    return () => {
+      active = false
+    }
+  }, [listings, user?.phoneHash, user?.userType])
+
   // Get user's listings (for landlords)
   const myListings = useMemo(() => {
     if (user?.userType === "student") return []
-    return listings.filter((l) => l.ownerId === user?.id || l.ownerPhone === user?.phone)
-  }, [listings, user?.id, user?.phone, user?.userType])
+    return listings.filter(
+      (l) => l.ownerId === user?.id || l.ownerPhone === user?.phone || ownedPhoneIds.has(l.id),
+    )
+  }, [listings, user?.id, user?.phone, user?.userType, ownedPhoneIds])
 
   // Get recommended listings for students based on their city
   const recommendedListings = useMemo(() => {
@@ -474,7 +500,10 @@ function StudentListingCard({ listing }: { listing: Listing }) {
           <div className="flex">
             <div className="relative w-32 h-28 flex-shrink-0">
               <Image
-                src={listing.imageUrls[0] || "/placeholder.svg?height=200&width=200&query=room"}
+                src={getSafeImageUrl(
+                  listing.imageUrls[0],
+                  "/placeholder.svg?height=200&width=200&query=room",
+                )}
                 alt={listing.title}
                 fill
                 className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -542,7 +571,10 @@ function ListingManagementCard({
           {/* Image */}
           <div className="relative w-full sm:w-48 h-40 sm:h-auto flex-shrink-0">
             <Image
-              src={listing.imageUrls[0] || "/placeholder.svg?height=200&width=200&query=room"}
+              src={getSafeImageUrl(
+                listing.imageUrls[0],
+                "/placeholder.svg?height=200&width=200&query=room",
+              )}
               alt={listing.title}
               fill
               className="object-cover"
